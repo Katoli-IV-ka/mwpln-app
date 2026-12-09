@@ -1,0 +1,190 @@
+(function () {
+  function iso(d) {
+    return (
+      d.getFullYear() +
+      "-" +
+      String(d.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(d.getDate()).padStart(2, "0")
+    );
+  }
+  function init() {
+    var header = document.querySelector("[data-fit-screen] > header");
+    if (!header) return false;
+    var buttons = header.querySelectorAll("div:first-of-type > button");
+    if (buttons.length !== 7) return false;
+    var today = new Date(),
+      start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    buttons.forEach(function (button, i) {
+      var date = new Date(start);
+      date.setDate(start.getDate() + i);
+      var spans = button.querySelectorAll("span");
+      if (spans.length < 2) return;
+      spans[0].textContent = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][i];
+      spans[1].textContent = date.getDate();
+      button.dataset.homeDate = iso(date);
+      button.setAttribute(
+        "aria-label",
+        date.toLocaleDateString("ru-RU", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        }),
+      );
+      button.setAttribute(
+        "aria-pressed",
+        String(iso(date) === (window.homeSelectedDate || iso(today))),
+      );
+      if (iso(date) === iso(today)) {
+        button.setAttribute("aria-current", "date");
+        button.style.padding = "8px 10px";
+      } else {
+        button.removeAttribute("aria-current");
+        button.style.background = "transparent";
+        button.style.boxShadow = "none";
+        spans[0].style.color = "#5f5b53";
+        spans[1].style.color = "#141414";
+      }
+    });
+    return true;
+  }
+  document.addEventListener("click", function (e) {
+    var button = e.target.closest("[data-home-date]");
+    if (!button) return;
+    window.homeSelectedDate = button.dataset.homeDate;
+    document.querySelectorAll("[data-home-date]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b === button));
+    });
+    document.dispatchEvent(new CustomEvent("home-date-change"));
+  });
+  if (!init()) {
+    var obs = new MutationObserver(function () {
+      if (init()) obs.disconnect();
+    });
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+})();
+
+(function () {
+  var key = "home-custom-blocks-v1",
+    names = [];
+  try {
+    names = JSON.parse(window.planLocal.getItem(key) || "[]");
+    if (!Array.isArray(names)) names = [];
+  } catch (e) {
+    names = [];
+  }
+  function render() {
+    var root = document.querySelector("[data-home-tasks]");
+    if (!root) return false;
+    names.forEach(function (name) {
+      if (
+        Array.from(root.querySelectorAll("section h2")).some(function (h) {
+          return h.textContent.trim() === name;
+        })
+      )
+        return;
+      var section = document.createElement("section");
+      section.style.cssText = "display:flex;flex-direction:column;gap:4px";
+      var head = document.createElement("div");
+      head.style.cssText =
+        "display:flex;gap:8px;align-items:center;padding:0 10px 4px";
+      var title = document.createElement("h2");
+      title.textContent = name;
+      title.style.cssText =
+        "margin:0;font-size:14px;line-height:20px;font-weight:700;color:#141414";
+      var plus = document.createElement("button");
+      plus.type = "button";
+      plus.setAttribute("aria-label", "Добавить в блок");
+      plus.innerHTML =
+        '<svg aria-hidden="true" width="9" height="9" viewBox="0 0 10 10"><path d="M4 0h2v4h4v2H6v4H4V6H0V4h4z"/></svg>';
+      head.append(title, plus);
+      section.appendChild(head);
+      root.appendChild(section);
+    });
+    return true;
+  }
+  function open() {
+    var existing = document.querySelector("[data-home-block-overlay]");
+    if (existing) {
+      existing.hidden = false;
+      existing.querySelector("input").focus();
+      return;
+    }
+    var overlay = document.createElement("div");
+    overlay.className = "home-block-overlay";
+    overlay.dataset.homeBlockOverlay = "";
+    overlay.innerHTML =
+      '<form class="home-block-dialog" role="dialog" aria-modal="true" aria-label="Новый блок дня"><h2>Новый блок дня</h2><input name="blockName" placeholder="Название блока" aria-label="Название блока" maxlength="60" required autocomplete="off"><div class="home-block-actions"><button type="button" data-cancel-block>Отменить</button><button type="submit">Добавить</button></div></form>';
+    document.body.appendChild(overlay);
+    overlay.querySelector("input").focus();
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-create-block]")) {
+      open();
+      return;
+    }
+    var overlay = e.target.closest("[data-home-block-overlay]");
+    if (
+      overlay &&
+      (e.target === overlay || e.target.closest("[data-cancel-block]"))
+    )
+      overlay.hidden = true;
+  });
+  document.addEventListener("submit", function (e) {
+    if (!e.target.matches(".home-block-dialog")) return;
+    e.preventDefault();
+    var form = e.target,
+      name = form.elements.blockName.value.trim();
+    if (!name) {
+      form.elements.blockName.focus();
+      return;
+    }
+    var root = document.querySelector("[data-home-tasks]");
+    if (
+      Array.from(root.querySelectorAll("section h2")).some(function (h) {
+        return (
+          h.textContent.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
+        );
+      })
+    ) {
+      form.elements.blockName.setCustomValidity("Такой блок уже есть");
+      form.elements.blockName.reportValidity();
+      return;
+    }
+    names.push(name);
+    try {
+      window.planLocal.setItem(key, JSON.stringify(names));
+    } catch (err) {}
+    render();
+    form.reset();
+    form.closest("[data-home-block-overlay]").hidden = true;
+    document.querySelector("[data-create-block]").focus();
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.name === "blockName") e.target.setCustomValidity("");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      var overlay = document.querySelector(
+        "[data-home-block-overlay]:not([hidden])",
+      );
+      if (overlay) {
+        overlay.hidden = true;
+        document.querySelector("[data-create-block]").focus();
+      }
+    }
+  });
+  function init() {
+    if (!render()) return false;
+    document.dispatchEvent(new CustomEvent("project-selection-change"));
+    return true;
+  }
+  if (!init()) {
+    var obs = new MutationObserver(function () {
+      if (init()) obs.disconnect();
+    });
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+})();

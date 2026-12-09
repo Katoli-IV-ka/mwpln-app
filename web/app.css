@@ -1,0 +1,124 @@
+body {
+  padding-top: var(--tg-content-safe-area-inset-top, 0px);
+  box-sizing: border-box;
+}
+.od-nav {
+  margin-bottom: var(--tg-safe-area-inset-bottom, 0px);
+}
+.live-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #e8eae6;
+  background: #fff;
+  color: #141414;
+}
+.live-check {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  flex: none;
+  border: 1.5px solid #adb4ab;
+  border-radius: 7px;
+  color: white;
+  font-weight: 800;
+}
+.live-check[aria-checked="true"] {
+  background: #48534c;
+  border-color: #48534c;
+}
+.live-open {
+  flex: 1;
+  text-align: left;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 600;
+}
+.live-open small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #62695f;
+  margin-top: 3px;
+}
+.live-task[data-completed="true"] .live-open {
+  color: #646a62;
+}
+.live-editor {
+  width: min(360px, 85vw);
+  max-height: 80dvh;
+  padding: 20px;
+  border: 0;
+  border-radius: 22px;
+  color: #141414;
+  background: #fff;
+  font-family: Manrope, system-ui, sans-serif;
+}
+.live-editor::backdrop {
+  background: #10161066;
+}
+.live-editor h2 {
+  margin: 0 0 14px;
+}
+.live-editor label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.live-editor input,
+.live-editor select,
+.live-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dfe3dd;
+  padding: 9px;
+  border-radius: 9px;
+  background: white;
+  color: #141414;
+  font: inherit;
+}
+.clock-row,
+.live-editor footer {
+  display: flex;
+  gap: 10px;
+}
+.clock-row label {
+  flex: 1;
+  min-width: 0;
+}
+.live-editor footer {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.live-editor footer button,
+.save-status button {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f0f2ed;
+}
+.live-editor [type="submit"] {
+  background: #20251f;
+  color: white;
+}
+.save-status {
+  position: fixed;
+  z-index: 200;
+  left: 12px;
+  right: 12px;
+  top: max(12px, var(--tg-content-safe-area-inset-top, 0px));
+  margin: auto;
+  max-width: 440px;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff1de;
+  color: #332b20;
+  box-shadow: 0 2px 12px #0001;
+}
+[hidden] {
+  display: none !important;
+}

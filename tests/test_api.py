@@ -1,0 +1,80 @@
+"""Integration checks with signed launch data and a temporary SQLite database."""
+import hashlib
+import hmac
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlencode
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from backend.main import create_app
+
+
+def signed(user, age=0):
+    fields = {"user": json.dumps({"id": user}), "auth_date": str(int(time.time()) - age)}
+    key = hmac.digest(b"WebAppData", b"test-token", "sha256")
+    message = "\n".join(f"{key}={fields[key]}" for key in sorted(fields))
+    fields["hash"] = hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
+    return {"Authorization": "tma " + urlencode(fields)}
+
+
+class TaskAPI(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.owner_id = uuid4().int % (2**60) + 1
+        self.enterContext(patch.dict(os.environ, {"DATABASE_URL": os.getenv("PLAN_TEST_POSTGRES_URL", ""),
+                                                  "RAILWAY_ENVIRONMENT_ID": "", "APP_ENV": "test",
+                                                  "PLAN_DB": str(Path(directory) / "test.db"),
+                                                  "TELEGRAM_BOT_TOKEN": "test-token"}))
+        self.client = self.enterContext(TestClient(create_app()))
+        self.url = "/api/tasks/" + str(uuid4())
+
+    def save(self, payload, version, user=None):
+        return self.client.put(self.url, json=payload, headers={**signed(user or self.owner_id), "X-Task-Version": str(version)})
+
+    def test_persistence_retry_isolation_and_conflicts(self):
+        task = {"text": "Подготовить макет", "project": "Дизайн", "date": "2026-12-10"}
+        self.assertEqual(self.save(task, 0).json()["version"], 1)
+        self.assertEqual(self.save(task, 0).json()["version"], 1)
+        self.assertEqual(self.client.get("/api/tasks", headers=signed(self.owner_id + 1)).json(), [])
+        self.assertEqual(self.save({"text": "Другая задача"}, 1, self.owner_id + 1).status_code, 409)
+        self.assertEqual(self.save({**task, "text": "Новая версия"}, 1).json()["version"], 2)
+        self.assertEqual(self.save({**task, "completed": True}, 1).status_code, 409)
+        completed = self.save({**task, "completed": True}, 2).json()
+        self.assertTrue(completed["completedAt"])
+        with TestClient(create_app()) as reopened:
+            self.assertEqual(reopened.get("/api/tasks", headers=signed(self.owner_id)).json(), [completed])
+        self.assertIsNone(self.save(task, 3).json()["completedAt"])
+
+    def test_readiness_and_entrypoints(self):
+        self.assertEqual(self.client.get("/health/ready").json(), {"status": "ready"})
+        for path in ["/", "/calendar.html", "/projects.html", "/habits.html", "/app.js"]:
+            self.assertEqual(self.client.get(path).status_code, 200)
+
+    def test_concurrent_first_writes(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes = list(pool.map(lambda title: self.save({"text": title}, 0).status_code, ["А", "Б"]))
+        self.assertEqual(sorted(codes), [200, 409])
+        self.assertEqual(len(self.client.get("/api/tasks", headers=signed(self.owner_id)).json()), 1)
+
+    def test_authentication(self):
+        for headers in [{}, signed(11, age=90000), {"Authorization": "tma hash=invalid"}]:
+            self.assertEqual(self.client.get("/api/tasks", headers=headers).status_code, 401)
+
+    def test_validation(self):
+        for payload in [{"text": " "}, {"text": "А", "date": "2026-02-31"},
+                        {"text": "А", "time": "11:00", "timeEnd": "10:00"}]:
+            self.assertEqual(self.save(payload, 0).status_code, 422)
+        self.assertEqual(self.client.get("/api/tasks", headers=signed(self.owner_id)).json(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

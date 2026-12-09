@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<title>План дня</title>
+
+
+
+<link href="https://fonts.googleapis.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/><style>
+body{margin:0;background:#f4f5f2}
+p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+a{color:#141414}a:hover{color:#000}
+</style><style>
+:root { --ink:#141414; --muted:#55595f; --surface:#fff; --soft:#f4f5f2; --accent:#e28c55; --blue:#8fb1d6; --green:#a9cdb3; --sand:#e9bc8e; --space:8px; }
+body { font-family:Manrope,system-ui,sans-serif; }
+.od-nav { position:absolute; z-index:30; left:16px; right:16px; bottom:20px; box-sizing:border-box; display:grid; grid-template-columns:repeat(4,1fr); gap:0; padding:6px; border:1px solid #e8eae6; border-radius:24px; background:#fff; box-shadow:0 6px 24px rgba(20,20,20,.10); }
+.od-nav a { min-width:0; min-height:52px; border-radius:18px; display:flex; flex-direction:column; gap:3px; align-items:center; justify-content:center; text-decoration:none; color:var(--muted); font:600 10px/14px Manrope,system-ui,sans-serif; }
+.od-nav a[aria-current=page] { color:var(--ink); background:var(--soft); }
+.od-nav svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+a:focus-visible, button:focus-visible { outline:2px solid #141414; outline-offset:3px; }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition-duration:0s !important; animation-duration:0s !important; } }
+</style><style data-design-proportions="">
+:root{--ui-text:16px;--ui-meta:13px;--ui-space:8px;--ui-gutter:24px;--ui-radius:20px;--ui-pill:999px;--ui-touch:48px}
+/* Единая шкала для существующих экранов. Компактные даты и графики сохраняют свою сетку. */
+p[style*="font-size: 14px"],p[style*="font-size:14px"]{font-size:var(--ui-text)!important;line-height:24px!important}
+p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;line-height:21px!important}
+.task-composer{border-radius:24px!important;padding:14px 16px!important;margin-left:20px!important;margin-right:20px!important}
+.task-composer textarea{font-size:var(--ui-text)!important;line-height:24px!important;min-height:24px!important}
+.composer-chip{min-height:40px!important;font-size:var(--ui-meta)!important;border-radius:var(--ui-pill)!important}
+.composer-send{width:44px!important;height:44px!important}
+.od-nav a{min-height:var(--ui-touch)!important;border-radius:var(--ui-radius)!important}
+.od-nav svg{width:24px!important;height:24px!important}
+</style><style>
+/* Единая отметка выполнения по образцу раздела привычек. */
+.task-check,.habit-check{box-sizing:border-box!important;width:18px!important;height:18px!important;min-width:18px!important;flex:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0!important;border:1.5px solid rgba(20,20,20,.3)!important;border-radius:5px!important;background:transparent!important;box-shadow:none!important;cursor:pointer!important;appearance:none!important}
+.task-check[aria-checked="true"],.habit-check[aria-checked="true"]{border-color:#3a3d42!important;background:#3a3d42!important;box-shadow:0 1px 1px rgba(0,0,0,.05)!important}
+.task-check svg,.habit-check svg{width:12px!important;height:12px!important;fill:none!important;stroke:#fff!important;stroke-width:1.5!important;stroke-linecap:round!important;stroke-linejoin:round!important;opacity:0!important;transform:none!important}
+.task-check[aria-checked="true"] svg,.habit-check[aria-checked="true"] svg{opacity:1!important}
+.task-check.is-checking::after{display:none!important}.task-check:focus-visible,.habit-check:focus-visible{outline:2px solid #141414;outline-offset:3px}
+.habit-check[aria-checked="true"] + p,.habit-check[aria-checked="true"] + h3{text-decoration:line-through;color:#777e79!important}
+</style><style>
+.od-nav{left:28px;right:28px;bottom:8px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.od-nav a{width:64px;min-height:44px!important;height:44px;justify-self:center;border-radius:999px!important}
+.od-nav svg{width:20px!important;height:20px!important}
+.od-nav a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+</style><style>
+:root { --ink:#141414; --muted:#55595f; --surface:#fff; --soft:#f4f5f2; --accent:#e28c55; --blue:#8fb1d6; --green:#a9cdb3; --sand:#e9bc8e; --space:8px; }
+body { font-family:Manrope,system-ui,sans-serif; }
+.od-nav { position:relative; flex:none; box-sizing:border-box; display:grid; grid-template-columns:repeat(4,1fr); margin:4px 16px 16px; padding:0; background:transparent; }
+.od-nav a { min-width:0; min-height:52px; border-radius:18px; display:flex; flex-direction:column; gap:3px; align-items:center; justify-content:center; text-decoration:none; color:var(--muted); font:600 10px/14px Manrope,system-ui,sans-serif; }
+.od-nav a[aria-current=page] { color:var(--ink); background:var(--soft); }
+.od-nav svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.task-composer{flex:none;margin:0 16px;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #e1e4df;border-radius:20px;background:#fff;box-shadow:0 4px 16px rgba(20,20,20,.05)}
+.task-composer:focus-within{border-color:#969e95;box-shadow:0 0 0 2px rgba(20,20,20,.06)}
+.task-composer textarea{width:100%;min-height:24px;resize:none;max-height:120px;padding:0;border:0;outline:0;background:transparent;color:var(--ink);font:500 15px/1.5 Manrope,system-ui,sans-serif}
+.task-composer textarea::placeholder{color:#777e79}.composer-footer,.composer-options{display:flex;align-items:center;gap:8px}.composer-footer{justify-content:space-between}.task-composer:not(.has-text) .composer-footer{display:none}.task-composer:not(.has-text){gap:0}.composer-options{min-width:0;flex-wrap:wrap}
+.composer-chip{position:relative;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 10px;border-radius:999px;background:var(--soft);color:var(--muted);font:700 12px/1.2 Manrope,system-ui,sans-serif;cursor:pointer}
+.composer-chip svg,.composer-send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}.composer-chip select{max-width:112px;border:0;outline:0;background:transparent;color:inherit;font:inherit;cursor:pointer}.date-chip input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.date-chip:focus-within{outline:2px solid #141414;outline-offset:2px}
+.composer-send{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:#141414;color:#fff}.composer-send svg{width:20px;height:20px;stroke-width:2}.composer-send:hover{background:#3a3d42}.new-task{padding:8px 10px;border-radius:12px;overflow-wrap:anywhere;font-size:14px;line-height:20px}.new-task-meta{display:block;color:#55595f;font-size:12px;line-height:18px;margin-top:3px}.added-heading{display:none}.added-heading.has-tasks{display:block}
+
+.od-nav a span { position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap; }
+.chart-legend{display:flex;flex-wrap:wrap;gap:2px 3px;padding:16px 18px 0}.chart-legend .project-filter{display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 8px;color:#55595f;font:600 12px/18px Manrope,system-ui,sans-serif}.chart-legend .project-filter[aria-pressed=true]{background:transparent;color:#141414;font-weight:800;box-shadow:none}.chart-legend .project-filter:focus-visible{outline:2px solid #141414;outline-offset:2px}.chart-legend div{display:flex;align-items:center;gap:5px;font-size:12px;line-height:20px;color:#55595f}.chart-legend i{width:8px;height:8px;border-radius:50%;flex:none}.chart-legend strong{font-size:11px;color:#141414;font-variant-numeric:tabular-nums}.chart-summary{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 24px 0;font-size:13px;font-weight:600;color:#55595f}.chart-summary strong{font-size:16px;color:#141414}.chart-note{margin:2px 24px 0;font-size:11px;line-height:16px;color:#55595f}.chart-figure{padding:0}.chart-weeks{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 12px}.chart-weeks button{min-height:30px;border-radius:12px;color:#55595f;font-size:11px;font-weight:700}
+.period-label{display:inline-flex;align-items:center;gap:4px;color:#141414}.period-select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;padding:2px 0;font:700 12px/16px Manrope,system-ui,sans-serif;max-width:190px;cursor:pointer}
+.period-select:focus-visible{outline:2px solid #141414;outline-offset:2px}
+a:focus-visible, button:focus-visible { outline:2px solid #141414; outline-offset:3px; }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition-duration:0s !important; animation-duration:0s !important; } }
+</style><style data-design-proportions="">
+:root{--ui-text:16px;--ui-meta:13px;--ui-space:8px;--ui-gutter:24px;--ui-radius:20px;--ui-pill:999px;--ui-touch:48px}
+/* Единая шкала для существующих экранов. Компактные даты и графики сохраняют свою сетку. */
+p[style*="font-size: 14px"],p[style*="font-size:14px"]{font-size:var(--ui-text)!important;line-height:24px!important}
+p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;line-height:21px!important}
+.task-composer{border-radius:24px!important;padding:14px 16px!important;margin-left:20px!important;margin-right:20px!important}
+.task-composer textarea{font-size:var(--ui-text)!important;line-height:24px!important;min-height:24px!important}
+.composer-chip{min-height:40px!important;font-size:var(--ui-meta)!important;border-radius:var(--ui-pill)!important}
+.composer-send{width:44px!important;height:44px!important}
+.od-nav a{min-height:var(--ui-touch)!important;border-radius:var(--ui-radius)!important}
+.od-nav svg{width:24px!important;height:24px!important}
+</style><style>
+.task-composer{padding:2px 8px!important;gap:4px!important;border-radius:28px!important;margin:0 20px!important;box-shadow:none!important}.composer-row{display:flex;align-items:center;gap:8px;min-height:40px}.task-composer textarea{flex:1;min-width:0;text-align:center;padding:0;line-height:24px!important}.composer-add,.composer-send{width:40px!important;height:40px!important;display:grid;place-items:center;flex:none;border-radius:50%;background:transparent;color:#141414}.composer-add svg,.composer-send svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.composer-send:disabled{color:#999;background:transparent}.composer-send:not(:disabled){background:#141414;color:#fff}.composer-footer{padding:0 4px 8px}.od-nav{margin:4px 28px 12px!important}.od-nav a{width:64px;min-height:44px!important;height:44px;justify-self:center;border-radius:999px!important}.od-nav svg{width:20px!important;height:20px!important}
+.task-composer .composer-row{display:grid;grid-template-columns:36px minmax(0,1fr) 36px auto;gap:4px;align-items:center}.task-composer .composer-add,.task-composer .composer-mic,.task-composer .composer-send{width:36px!important;height:36px!important;display:grid;place-items:center;flex:none;border-radius:50%;padding:0}.task-composer .composer-mic{background:transparent;color:#141414}.task-composer .composer-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.task-composer .composer-mic[aria-pressed=true]{color:#b54838}.task-composer:not(.has-text) .composer-send{display:none}.task-composer textarea{width:100%;height:24px;min-height:24px!important;max-height:120px;box-sizing:border-box;overflow-y:hidden;text-align:center}.task-composer:focus-within textarea,.task-composer.has-text textarea{text-align:left}.task-composer.multiline .composer-row{grid-template-columns:36px minmax(0,1fr) 36px 36px}.task-composer.multiline textarea{grid-column:1 / -1;grid-row:1}.task-composer.multiline .composer-add{grid-column:1;grid-row:2}.task-composer.multiline .composer-mic{grid-column:3;grid-row:2}.task-composer.multiline .composer-send{grid-column:4;grid-row:2}.task-composer.multiline .composer-row{row-gap:4px}.task-composer .voice-status{font-size:11px;line-height:16px;color:#8f3e35;padding:0 4px 4px}.task-composer .voice-status[hidden]{display:none}
+</style><style>
+.task-composer{position:fixed;z-index:40;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom, 0px))}
+.od-nav{position:fixed;z-index:40;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom, 0px));margin:0 28px!important}
+</style><style>
+.composer-popover{position:absolute;bottom:calc(100% + 10px);left:0;right:0;z-index:65;padding:16px;border:1px solid #e1e4df;border-radius:20px;background:#fff;box-shadow:0 12px 32px rgba(20,20,20,.14);color:#141414;font:500 13px/1.4 Manrope,system-ui,sans-serif}.task-composer:has(.composer-popover:not([hidden])){z-index:100}.composer-popover:not([hidden]){position:fixed;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:24px;background:#f4f5f2;border:0;border-radius:0;box-shadow:none;overflow-y:auto;overscroll-behavior:contain}.composer-popover[hidden]{display:none}.composer-modal-card{box-sizing:border-box;width:min(100%,360px);max-height:calc(100dvh - 48px);overflow-y:auto;padding:20px 0;border:0;border-radius:0;background:transparent;box-shadow:none}.composer-panel-heading,.composer-panel-month strong{font-size:20px;line-height:24px;font-weight:800;letter-spacing:-.4px}.composer-panel-month{display:flex;align-items:center;gap:8px}.composer-panel-month strong{margin-right:auto;text-transform:capitalize}.composer-panel-month button{width:36px;height:36px;font-size:20px;color:#32302a}.composer-panel-subtitle{margin:0 0 16px;color:#55595f;font-size:12px;line-height:20px}.composer-weekdays,.composer-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.composer-weekdays{text-align:center;color:rgba(20,20,20,.55);font-size:12px;line-height:16px;font-weight:600;margin-bottom:8px}.composer-date-grid{grid-template-rows:repeat(6,40px)}.composer-date-grid button,.composer-date-grid span{box-sizing:border-box;display:flex;align-items:flex-start;justify-content:flex-start;min-height:40px;padding:6px 5px 0 7px;text-align:left;font:700 14px/16px Manrope,system-ui,sans-serif;border-radius:12px}.composer-date-grid span{color:rgba(20,20,20,.32)}.composer-date-grid button[data-selected]{background:#e8eae6}.composer-date-grid button[aria-current=date]{background:#e6675f;color:#fff}.composer-project-list{display:flex;flex-direction:column;gap:4px;margin-top:12px}.composer-project-list button{text-align:left;padding:10px 12px;border-radius:12px;font:600 14px/20px Manrope,system-ui,sans-serif}.composer-project-list button[aria-pressed=true]{background:#f1f3ee}.composer-time-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;color:#55595f;font:600 12px/20px Manrope,system-ui,sans-serif}.composer-time-label label{display:flex;align-items:center;gap:6px}.composer-time-label input{width:48px;box-sizing:border-box;border:0;border-bottom:1px solid #c9cdc6;background:transparent;color:#141414;font:600 14px/24px Manrope,system-ui,sans-serif}.composer-time-error{margin-top:8px;color:#9e342b;font:500 12px/18px Manrope,system-ui,sans-serif}.composer-time-error[hidden]{display:none}.composer-panel-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:8px}[data-composer-date-panel] .composer-panel-actions{margin-top:20px}.composer-panel-actions button{padding:4px 0;font:500 12px/20px Manrope,system-ui,sans-serif;color:#777}.composer-panel-actions button[data-composer-apply],.composer-panel-actions button[data-composer-project-apply]{font-weight:700;color:#141414}.composer-popover button:focus-visible{outline:2px solid #141414;outline-offset:2px}
+</style><style>
+[data-fit-screen] .task-composer{position:absolute;left:0;right:0;bottom:64px;z-index:40}
+[data-fit-screen] .od-nav{position:absolute;left:0;right:0;bottom:8px;margin:0 28px!important;border:0;background:transparent;box-shadow:none}
+[data-fit-screen] > div:not(.task-composer){min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.home-added-task{font:500 14px/20px Manrope,system-ui,sans-serif;padding:6px 10px;overflow-wrap:anywhere}.home-added-task small{display:block;color:#55595f;font:400 12px/18px Manrope,system-ui,sans-serif}
+</style><style>
+[data-fit-screen] > header button[aria-current="date"]{background:rgba(233,188,142,.76)!important;border-radius:12px;box-shadow:0 2px 14px rgba(226,140,85,.24)!important}
+[data-fit-screen] > header button[aria-current="date"] span{color:#34201f!important}
+</style><style>
+[data-fit-screen] section div:has(> .habit-check){align-items:flex-start!important;gap:8px}
+[data-fit-screen] section div:has(> .habit-check) > div:has(> p){align-items:flex-start!important;min-width:0;flex:1}
+[data-fit-screen] section div:has(> .habit-check) > div > svg{margin-top:8px;flex:none}
+[data-fit-screen] section div:has(> .habit-check) > .habit-check{margin-top:3px}
+</style><style>.task-composer{background:#f4f5f2!important}</style><style>
+[data-fit-screen] > header > div:first-of-type{position:relative;isolation:isolate;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;padding:4px 8px!important}
+[data-fit-screen] > header > div:first-of-type::before{content:"";position:absolute;left:0;right:0;top:10px;bottom:10px;border-radius:10px;background:rgba(216,222,215,.54);box-shadow:0 2px 14px rgba(183,195,182,.24);z-index:-1}
+[data-fit-screen] > header > div:first-of-type > button{width:100%;box-sizing:border-box;justify-content:center;padding-left:0!important;padding-right:0!important}
+</style><style>
+[data-home-tasks] section h2{font:700 14px/20px Manrope,system-ui,sans-serif!important;letter-spacing:0!important}
+[data-home-tasks] section p[style*="font-size: 14px"],[data-home-tasks] section p[style*="font-size:14px"]{font:600 14px/20px Manrope,system-ui,sans-serif!important}
+[data-home-tasks] section p[style*="font-size: 12px"],[data-home-tasks] section p[style*="font-size:12px"]{font:400 12px/18px Manrope,system-ui,sans-serif!important}
+[data-home-tasks] .home-added-task{font:600 14px/20px Manrope,system-ui,sans-serif}.home-added-task small{font:400 12px/18px Manrope,system-ui,sans-serif}
+</style><style>[data-fit-screen] > header h1{margin-bottom:0!important}.home-subtitle{margin:0 0 12px!important;color:#55595f;font:400 12px/20px Manrope,system-ui,sans-serif!important}[data-home-tasks] button[aria-label="Добавить в блок"]{align-items:center;justify-content:center;width:16px;height:20px}[data-home-tasks] button[aria-label="Добавить в блок"] svg{width:8px;height:8px}[data-home-tasks] button[aria-label="Добавить в блок"] svg path{fill:#9ca29c}</style><style>[data-home-tasks] section div:has(> .habit-check[aria-checked="true"]) > div > p{color:#a2a7a2!important;text-decoration:line-through;text-decoration-color:#a2a7a2}</style><style>[data-home-tasks] section div:has(> .habit-check[aria-checked="true"]) > div > svg path{stroke:#a2a7a2!important;stroke-opacity:1!important}[data-home-tasks] .home-task-trigger{cursor:pointer;min-width:0}[data-home-tasks] .home-task-trigger:focus-visible{outline:2px solid #718a72;outline-offset:3px;border-radius:4px}[data-home-tasks] .home-task-details[hidden]{display:none!important}[data-home-tasks] .home-task-details{padding:6px 0 0 24px;color:#777e79;font:400 12px/18px Manrope,system-ui,sans-serif}.home-added-task summary{display:flex;align-items:flex-start;gap:12px;cursor:pointer;list-style:none}.home-added-task summary::-webkit-details-marker{display:none}.home-added-task summary .home-added-name{flex:1;min-width:0}.home-added-task .home-added-indicator{width:16px;flex:none;color:#55595f}.home-added-task[open] .home-added-indicator{font-size:0}.home-added-task[open] .home-added-indicator:after{content:'⌄';font-size:16px}.home-added-task[data-completed=true] .home-added-name{text-decoration:line-through;color:#a2a7a2}.home-added-task[data-completed=true] .home-added-indicator{color:#a2a7a2}.home-added-task small{padding-left:28px}</style><style>.task-disclosure summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:40px;padding:2px 12px;cursor:pointer}.task-disclosure summary::-webkit-details-marker{display:none}.task-disclosure summary:focus-visible{outline:2px solid #141414;outline-offset:2px;border-radius:12px}.task-check{width:18px;height:18px;flex:none;border:1.5px solid rgba(20,20,20,.4);border-radius:5px}.task-title{flex:1;min-width:0;font:600 14px/20px Manrope,system-ui,sans-serif;color:#141414}.task-chevron{width:10px;height:8px;flex:none;fill:none;stroke:#55595f;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.task-disclosure[open] .task-chevron{transform:rotate(180deg)}.task-details{padding:0 12px 8px 42px}.task-details p{margin:0;font:400 12px/18px Manrope,system-ui,sans-serif;color:#55595f}.task-details .task-details-meta{margin-top:6px;font-weight:600}.new-task.task-disclosure{padding:0}</style><style>
+.task-details-meta{font:600 12px/18px Manrope,system-ui,sans-serif;color:#55595f}.task-details-meta button{font:inherit!important}.task-description-control,.task-details-meta button{border:0;background:transparent;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit}.task-description-control{display:block;min-height:18px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;color:#55595f;font:400 12px/18px Manrope,system-ui,sans-serif}.task-description-control:empty::before{content:attr(data-placeholder);color:#777e79;pointer-events:none}.task-description-control:focus-visible{outline:2px solid #141414;outline-offset:3px;border-radius:4px}.task-details-meta button:hover,.task-description-control:hover{color:#141414}.task-edit-overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:24px;background:#f4f5f2}.task-edit-dialog{box-sizing:border-box;width:min(100%,360px);padding:20px 0;color:#141414;font:500 14px/1.5 Manrope,system-ui,sans-serif}.task-edit-dialog h2{margin:0 0 16px;font-size:20px;line-height:24px;font-weight:800}.task-edit-dialog textarea,.task-edit-dialog select,.task-edit-dialog input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #dfe2dc;border-radius:12px;background:#fff;color:#141414;font:inherit}.task-edit-dialog textarea{resize:vertical;min-height:100px}.task-edit-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}.task-edit-actions button{border:0;background:transparent;padding:4px 0;font:500 12px/20px Manrope,system-ui,sans-serif;color:#777}.task-edit-actions button:last-child{font-weight:700;color:#141414}
+</style><style>
+.task-disclosure summary{gap:8px}.task-disclosure summary .task-chevron{order:-1;width:16px;height:8px;stroke:#141414;stroke-width:2.2}.task-disclosure summary .task-title{order:0}.task-disclosure summary .task-check{order:1}.task-disclosure[open] .task-chevron{transform:none}.task-chevron .indicator-closed{stroke-opacity:.9}.task-chevron .indicator-open{display:none}.task-disclosure[open] .task-chevron .indicator-open{display:block}.task-disclosure[open] .task-chevron .indicator-closed{display:none}.task-disclosure .task-details{padding-left:36px}
+</style><style>
+.task-disclosure summary{box-sizing:border-box;align-items:flex-start;padding-top:10px;padding-bottom:10px;padding-left:8px}
+.task-disclosure summary .task-chevron{margin-top:6px;margin-right:4px}
+.task-disclosure summary .task-check{margin-top:1px}
+</style><style>[data-home-tasks] .task-disclosure:has(.task-check[aria-checked="true"]) .task-title{color:#a2a7a2!important;text-decoration:line-through}[data-home-tasks] .task-disclosure:has(.task-check[aria-checked="true"]) .task-chevron{stroke:#a2a7a2!important}</style><style>[data-fit-screen] .task-composer{right:54px!important}.home-block-create{position:absolute;z-index:41;right:20px;bottom:64px;width:50px;height:44px;display:grid;place-items:center;box-sizing:border-box;border:1px solid #e1e4df;border-radius:28px;background:#f4f5f2;color:#555e55}.home-block-create svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.home-block-overlay[hidden]{display:none}.home-block-overlay{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:24px;background:#f4f5f2}.home-block-dialog{width:min(100%,360px);font:500 14px/20px Manrope,system-ui,sans-serif}.home-block-dialog h2{margin:0 0 18px;font:800 20px/24px Manrope,system-ui,sans-serif;color:#292d29}.home-block-dialog input{box-sizing:border-box;width:100%;padding:10px 0;border:0;border-bottom:1px solid #c9cdc8;background:transparent;outline:0;font:500 14px/20px Manrope,system-ui,sans-serif}.home-block-actions{display:flex;justify-content:flex-end;gap:16px;margin-top:24px}.home-block-actions button{font:600 13px/20px Manrope,system-ui,sans-serif;color:#777}.home-block-actions button[type=submit]{font-weight:800;color:#252b26}</style><style>
+.task-composer{display:grid!important;grid-template-columns:32px minmax(0,1fr) 32px 32px;align-items:center;gap:4px!important;padding:4px 8px!important;background:#f4f5f2;border-color:#ebece8}
+.task-composer:focus-within,.task-composer.has-text{padding:10px 12px!important;row-gap:8px!important}.task-composer textarea::placeholder{font-weight:400;color:#666c67}.task-composer .composer-row,.task-composer .composer-footer{display:contents!important}
+.task-composer .composer-add,.task-composer .composer-mic,.task-composer .composer-send{width:32px!important;height:32px!important}
+.task-composer .composer-add svg,.task-composer .composer-mic svg,.task-composer .composer-send svg{width:18px;height:18px}
+.task-composer .composer-add{grid-column:1;grid-row:1}.task-composer textarea{grid-column:2 / 4;grid-row:1}.task-composer .composer-mic{grid-column:4;grid-row:1}.task-composer .composer-send{grid-column:4;grid-row:1}.task-composer .composer-options{display:none;min-width:0}
+.task-composer:focus-within textarea,.task-composer.has-text textarea,.task-composer.multiline textarea{grid-column:1 / -1!important;grid-row:1!important;text-align:left;padding:4px!important}
+.task-composer:focus-within .composer-add,.task-composer.has-text .composer-add,.task-composer.multiline .composer-add{grid-column:1!important;grid-row:2!important}
+.task-composer:focus-within .composer-options,.task-composer.has-text .composer-options{display:flex;grid-column:2;grid-row:2;flex-wrap:nowrap;gap:14px;overflow:visible}
+.task-composer:focus-within .composer-mic,.task-composer.has-text .composer-mic,.task-composer.multiline .composer-mic{grid-column:3!important;grid-row:2!important}.task-composer:focus-within:not(.has-text) .composer-mic{grid-column:4!important}
+.task-composer:focus-within .composer-send,.task-composer.has-text .composer-send,.task-composer.multiline .composer-send{grid-column:4!important;grid-row:2!important}
+.task-composer .composer-chip{min-height:32px!important;padding:0!important;background:transparent!important;border-radius:0!important;font-size:12px!important;font-weight:400;color:#666c67;white-space:nowrap}.task-composer .composer-chip:hover,.task-composer .composer-chip:active,.task-composer .composer-chip[aria-expanded=true]{background:transparent!important;box-shadow:none!important;color:#141414}.task-composer .composer-chip:focus:not(:focus-visible){outline:none}.task-composer .composer-chip{-webkit-tap-highlight-color:transparent}.task-composer .composer-chip svg{display:none}.task-composer .composer-chip select{max-width:90px;font:inherit}.task-composer .date-chip{flex:none}.task-composer .voice-status{grid-column:1 / -1;grid-row:3}
+</style><style>.home-block-create{height:40px}</style><style>
+.od-nav::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-32px;right:-32px;top:-64px;bottom:calc(-12px - env(safe-area-inset-bottom, 0px));background:linear-gradient(to bottom,rgba(255,255,255,0) 0%,rgba(255,255,255,0) 16%,#fff 36%,#fff 100%)}
+</style><style>.task-composer{z-index:42!important}.task-composer:has(.composer-popover:not([hidden])){z-index:150!important}.home-block-create{z-index:42!important}</style><style>[data-fit-screen] > header button[data-home-date]{cursor:pointer}</style><style>
+[data-fit-screen] > header button[data-home-date]{background:transparent!important;box-shadow:none!important;border-radius:12px}
+[data-fit-screen] > header button[data-home-date] span:first-child{color:#5f5b53!important}[data-fit-screen] > header button[data-home-date] span:last-child{position:relative;color:#141414!important}
+[data-fit-screen] > header button[data-home-date][aria-pressed="true"]{background:#eecaa8!important;box-shadow:0 2px 14px rgba(226,140,85,.24)!important}
+[data-fit-screen] > header button[data-home-date][aria-pressed="true"] span{color:#34201f!important}
+[data-fit-screen] > header button[data-home-date][aria-current="date"]:not([aria-pressed="true"]){background:#dfe2dc!important;box-shadow:0 2px 14px rgba(116,130,116,.15)!important}
+</style><script src="https://telegram.org/js/telegram-web-app.js?65"></script><link href="/app.css" rel="stylesheet"/></head>
+<body>
+
+
+<div data-fit-screen="" style="width: 100%; height: 100dvh; position: relative; overflow: hidden; box-sizing: border-box; font-family: 'Manrope', system-ui, sans-serif; color: #141414; background: #ffffff; display: flex; flex-direction: column">
+<header style="position: relative; padding: 40px 25px 17px 25px; display: flex; flex-direction: column">
+<h1 style="margin: 0 0 16px; font-size: 34px; line-height: 34px; font-weight: 800; letter-spacing: -0.85px; color: #141414">План дня</h1><p class="home-subtitle">Задачи и планы на сегодня</p>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 0">
+<button style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #5f5b53">M</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #141414">29</span>
+</button>
+<button aria-current="date" style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 10px; background: #3a3d42; border-radius: 12px; box-shadow: 0 1px 1px rgba(0,0,0,0.05)">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #ffffff">T</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #ffffff">30</span>
+</button>
+<button style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #5f5b53">W</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #141414">1</span>
+</button>
+<button style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #5f5b53">T</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #141414">2</span>
+</button>
+<button style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #5f5b53">F</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #141414">3</span>
+</button>
+<button style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #5f5b53">S</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #141414">4</span>
+</button>
+<button style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: #5f5b53">S</span>
+<span style="font-size: 14px; line-height: 18px; font-weight: 600; color: #141414">5</span>
+</button>
+</div>
+</header>
+<div data-home-tasks="" style="display: flex; flex-direction: column; gap: 20px; padding: 12px 24px 160px"><div aria-live="polite" data-added-tasks=""></div>
+<section style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; gap: 8px; align-items: center; padding: 0 10px 4px">
+<h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: -0.3px; color: #141414">Утро</h2>
+<button aria-label="Добавить в блок" style="display: flex">
+<svg aria-hidden="true" fill="none" height="9.333" viewbox="0 0 9.33333 9.33333" width="9.333"><path d="M4 5.33333H0V4H4V0H5.33333V4H9.33333V5.33333H5.33333V9.33333H4V5.33333" fill="#5f5b53"></path></svg>
+</button>
+</div>
+
+
+</section>
+<section style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; gap: 8px; align-items: center; padding: 0 10px 4px">
+<h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: -0.3px; color: #141414">Фокус</h2>
+<button aria-label="Добавить в блок" style="display: flex">
+<svg aria-hidden="true" fill="none" height="9.333" viewbox="0 0 9.33333 9.33333" width="9.333"><path d="M4 5.33333H0V4H4V0H5.33333V4H9.33333V5.33333H5.33333V9.33333H4V5.33333" fill="#5f5b53"></path></svg>
+</button>
+</div>
+
+
+
+</section>
+<section style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; gap: 8px; align-items: center; padding: 0 10px 4px">
+<h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: -0.3px; color: #141414">Завершение дня</h2>
+<button aria-label="Добавить в блок" style="display: flex">
+<svg aria-hidden="true" fill="none" height="9.333" viewbox="0 0 9.33333 9.33333" width="9.333"><path d="M4 5.33333H0V4H4V0H5.33333V4H9.33333V5.33333H5.33333V9.33333H4V5.33333" fill="#5f5b53"></path></svg>
+</button>
+</div>
+
+</section>
+</div>
+<button aria-label="Добавить блок дня" class="home-block-create" data-create-block="" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 5.5h11M4 12h8M4 18.5h11M18 9v8M14 13h8"></path></svg></button>
+<form class="task-composer" data-task-composer="">
+<label class="sr-only" for="task-text">Текст задачи</label>
+<div class="composer-row"><button aria-label="Начать ввод задачи" class="composer-add" type="button"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M10 3v14M3 10h14"></path></svg></button><textarea id="task-text" maxlength="500" name="task" placeholder="Что нужно сделать?" required="" rows="1"></textarea><button aria-label="Голосовой ввод" aria-pressed="false" class="composer-mic" type="button"><svg aria-hidden="true" viewbox="0 0 20 20"><rect height="10" rx="3" width="6" x="7" y="2.5"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M7.5 17.5h5"></path></svg></button><button aria-label="Добавить задачу" class="composer-send" disabled="" type="submit"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"></path></svg></button></div>
+<span class="voice-status" hidden="" role="status"></span>
+<div class="composer-footer">
+<div class="composer-options">
+<button aria-expanded="false" class="composer-chip" data-composer-project-toggle="" type="button">Дизайн</button><select aria-hidden="true" hidden="" name="project" tabindex="-1"><option value="">Входящие</option><option>Дизайн</option><option>Разработка</option><option>Бренд</option><option>Маркетинг</option></select>
+<button aria-expanded="false" class="composer-chip" data-composer-date-toggle="" type="button">Дата</button><input name="date" type="hidden"/><input name="time" type="hidden"/><input name="timeEnd" type="hidden"/>
+</div>
+</div>
+<div class="composer-popover" data-composer-project-panel="" hidden=""><div aria-label="Выбор проекта" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-heading">Выберите проект</div><div aria-label="Проекты" class="composer-project-list" role="group"><button data-composer-project="" type="button">Входящие</button><button data-composer-project="Дизайн" type="button">Дизайн</button><button data-composer-project="Разработка" type="button">Разработка</button><button data-composer-project="Бренд" type="button">Бренд</button><button data-composer-project="Маркетинг" type="button">Маркетинг</button></div><div class="composer-panel-actions"><button data-composer-cancel="" type="button">Отменить</button><button data-composer-project-apply="" type="button">Применить</button></div></div></div>
+<div class="composer-popover" data-composer-date-panel="" hidden=""><div aria-label="Выбор даты" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-month"><strong data-composer-month=""></strong><button aria-label="Предыдущий месяц" data-composer-step="-1" type="button">‹</button><button aria-label="Следующий месяц" data-composer-step="1" type="button">›</button></div><div class="composer-panel-subtitle">Выберите дату задачи</div><div aria-hidden="true" class="composer-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="composer-date-grid" data-composer-days=""></div><div class="composer-time-label"><span>Время</span><label>с <input aria-describedby="composer-time-error" aria-label="Время начала" autocomplete="off" data-composer-time="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label><label>до <input aria-describedby="composer-time-error" aria-label="Время окончания" autocomplete="off" data-composer-time-end="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label></div><div class="composer-time-error" hidden="" id="composer-time-error" role="status"></div><div class="composer-panel-actions"><button data-composer-clear="" type="button">Без даты</button><button data-composer-cancel="" type="button">Отменить</button><button data-composer-apply="" type="button">Применить</button></div></div></div>
+</form>
+<nav aria-label="Основное меню" class="od-nav"><a href="/projects.html"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M3 5.5A2 2 0 0 1 5 3.5h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Проекты</span></a><a aria-current="page" href="/home.html"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M3 8.5 10 3l7 5.5V17h-5v-5H8v5H3z"></path></svg><span>Главная</span></a><a href="/calendar.html"><svg aria-hidden="true" viewbox="0 0 20 20"><rect height="12.5" rx="2" width="14" x="3" y="4.5"></rect><path d="M6.5 2.5v4M13.5 2.5v4M3 8.5h14"></path></svg><span>Календарь</span></a><a href="/habits.html"><svg aria-hidden="true" viewbox="0 0 20 20"><circle cx="10" cy="10" r="7"></circle><path d="m6.8 10 2.1 2.2 4.3-4.5"></path></svg><span>Привычки</span></a></nav>
+</div>
+
+
+
+
+
+
+
+
+<script src="/platform/telegram.js"></script><script src="/app.js"></script><script src="/composer.js"></script><script src="/home.js"></script></body>
+</html>
+
