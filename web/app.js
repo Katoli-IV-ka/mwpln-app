@@ -248,7 +248,7 @@ document.addEventListener("click", (event) => {
       .closest("section")
       .querySelector("h2")
       .textContent.trim();
-    composer.elements.task.focus();
+    composer.elements.task.focus({ preventScroll: true });
   }
   if (event.target.closest("[data-project-heading-toggle]")) {
     document.dispatchEvent(

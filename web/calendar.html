@@ -96,8 +96,6 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 .task-composer.multiline .composer-row{row-gap:4px}
 .task-composer .voice-status{font-size:11px;line-height:16px;color:#8f3e35;padding:0 4px 4px}
 .task-composer .voice-status[hidden]{display:none}
-.task-composer{position:fixed;z-index:40;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom, 0px))}
-.od-nav{position:fixed;z-index:40;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom, 0px));margin:0 28px!important}
 .task-composer{display:grid!important;grid-template-columns:32px minmax(0,1fr) 32px 32px;align-items:center;gap:4px!important;padding:4px 8px!important;background:#f4f5f2;border-color:#ebece8}
 .task-composer:focus-within,.task-composer.has-text{padding:10px 12px!important;row-gap:8px!important}
 .task-composer textarea::placeholder{font-weight:400;color:#666c67}
@@ -186,12 +184,11 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 .composer-date-grid button[aria-current="date"],.period-days button[aria-current="date"],[data-calendar-grid] > div:nth-child(2) > button[aria-current="date"]{background:rgba(233,188,142,.76)!important;color:#34201f!important;border-radius:12px!important;box-shadow:0 2px 14px rgba(226,140,85,.24)!important;position:relative;z-index:1}
 [data-calendar-grid] > div:nth-child(2) > button[aria-current="date"] > span:first-child{color:#34201f!important}
 </style><style>
-.od-nav::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-32px;right:-32px;top:-64px;bottom:calc(-12px - env(safe-area-inset-bottom, 0px));background:linear-gradient(to bottom,rgba(255,255,255,0) 0%,rgba(255,255,255,0) 16%,#fff 36%,#fff 100%)}
 </style><style>.task-composer{z-index:42!important}.task-composer:has(.composer-popover:not([hidden])){z-index:150!important}.home-block-create{z-index:42!important}</style><script src="https://telegram.org/js/telegram-web-app.js?65"></script><link href="/app.css" rel="stylesheet"/></head>
 <body>
 
 
-<div data-fit-screen="" style="width: 100%; height: 100dvh; position: relative; overflow: hidden; box-sizing: border-box; font-family: 'Manrope', system-ui, sans-serif; background: #ffffff; display: flex; flex-direction: column">
+<div class="app-screen" data-fit-screen="">
 <!-- Месяц и промотка -->
 <header style="padding: 40px 25px 0; display: flex; align-items: center; justify-content: space-between">
 <div style="display:flex;flex-direction:column;align-items:flex-start"><h1 style="margin: 0; font-size: 34px; line-height: 38px; font-weight: 800; letter-spacing: -0.85px; color: #141414">Ноябрь</h1><p style="margin:0;font:400 12px/20px Manrope,system-ui,sans-serif;color:#55595f">Цель на неделю: <span aria-label="Цель на неделю" contenteditable="true" data-week-goal="" role="textbox" style="font-weight:700;color:#141414">Добавить цель</span></p></div>
@@ -214,10 +211,11 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px"></div>
 </section>
 <!-- Задачи выбранного дня -->
-<section aria-label="Задачи на 19 ноября" data-project-tasks="" style="margin:14px 24px 140px;padding:0;display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-height:0;overflow-y:auto">
+<section aria-label="Задачи на 19 ноября" class="app-list" data-project-tasks="">
 <h2 data-project-heading="" style="margin:0 0 8px;font-size:14px;line-height:20px;font-weight:700;color:#141414">19 ноября</h2><div aria-live="polite" data-added-tasks=""></div><p data-no-project-tasks="" hidden="">На этот день задач пока нет.</p>
 </section>
 <!-- НАВИГАЦИЯ: Home · Projects · Calendar · Habits -->
+<div class="app-dock">
 <form class="task-composer" data-task-composer="">
 <label class="sr-only" for="task-text">Текст задачи</label>
 <div class="composer-row"><button aria-label="Начать ввод задачи" class="composer-add" type="button"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M10 3v14M3 10h14"></path></svg></button><textarea id="task-text" maxlength="500" name="task" placeholder="Что нужно сделать?" required="" rows="1"></textarea><button aria-label="Голосовой ввод" aria-pressed="false" class="composer-mic" type="button"><svg aria-hidden="true" viewbox="0 0 20 20"><rect height="10" rx="3" width="6" x="7" y="2.5"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M7.5 17.5h5"></path></svg></button><button aria-label="Добавить задачу" class="composer-send" disabled="" type="submit"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"></path></svg></button></div>
@@ -232,6 +230,7 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 <div class="composer-popover" data-composer-date-panel="" hidden=""><div aria-label="Выбор даты" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-month"><strong data-composer-month=""></strong><button aria-label="Предыдущий месяц" data-composer-step="-1" type="button">‹</button><button aria-label="Следующий месяц" data-composer-step="1" type="button">›</button></div><div class="composer-panel-subtitle">Выберите дату задачи</div><div aria-hidden="true" class="composer-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="composer-date-grid" data-composer-days=""></div><div class="composer-time-label"><span>Время</span><label>с <input aria-describedby="composer-time-error" aria-label="Время начала" autocomplete="off" data-composer-time="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label><label>до <input aria-describedby="composer-time-error" aria-label="Время окончания" autocomplete="off" data-composer-time-end="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label></div><div class="composer-time-error" hidden="" id="composer-time-error" role="status"></div><div class="composer-panel-actions"><button data-composer-clear="" type="button">Без даты</button><button data-composer-cancel="" type="button">Отменить</button><button data-composer-apply="" type="button">Применить</button></div></div></div>
 </form>
 <nav aria-label="Основное меню" class="od-nav"><a href="/projects.html"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M3 5.5A2 2 0 0 1 5 3.5h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Проекты</span></a><a href="/home.html"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M3 8.5 10 3l7 5.5V17h-5v-5H8v5H3z"></path></svg><span>Главная</span></a><a aria-current="page" href="/calendar.html"><svg aria-hidden="true" viewbox="0 0 20 20"><rect height="12.5" rx="2" width="14" x="3" y="4.5"></rect><path d="M6.5 2.5v4M13.5 2.5v4M3 8.5h14"></path></svg><span>Календарь</span></a><a href="/habits.html"><svg aria-hidden="true" viewbox="0 0 20 20"><circle cx="10" cy="10" r="7"></circle><path d="m6.8 10 2.1 2.2 4.3-4.5"></path></svg><span>Привычки</span></a></nav>
+</div>
 </div>
 
 

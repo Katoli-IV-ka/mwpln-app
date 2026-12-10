@@ -27,7 +27,7 @@
     var button = e.target.closest(".composer-add");
     if (button) {
       var form = button.closest("[data-task-composer]");
-      if (form) form.elements.task.focus();
+      if (form) form.elements.task.focus({ preventScroll: true });
     }
   });
   var SpeechInput = window.SpeechRecognition || window.webkitSpeechRecognition,
@@ -59,7 +59,7 @@
         field = form.elements.task;
       field.value = (field.value ? field.value.trim() + " " : "") + text;
       field.dispatchEvent(new Event("input", { bubbles: true }));
-      field.focus();
+      field.focus({ preventScroll: true });
     };
     speech.onerror = function () {
       status.textContent =

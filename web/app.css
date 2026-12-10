@@ -1,9 +1,190 @@
-body {
-  padding-top: var(--tg-content-safe-area-inset-top, 0px);
-  box-sizing: border-box;
+:root {
+  --app-height: 100dvh;
+  --app-safe-top: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
+  --app-safe-bottom: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
+  --app-safe-left: max(env(safe-area-inset-left, 0px), calc(var(--tg-safe-area-inset-left, 0px) + var(--tg-content-safe-area-inset-left, 0px)));
+  --app-safe-right: max(env(safe-area-inset-right, 0px), calc(var(--tg-safe-area-inset-right, 0px) + var(--tg-content-safe-area-inset-right, 0px)));
+  --app-content-height: calc(var(--app-height) - var(--app-safe-top) - var(--app-safe-bottom));
+  --app-header-padding: clamp(8px, calc(var(--app-content-height) * .06 - var(--app-safe-top)), 40px);
 }
-.od-nav {
-  margin-bottom: var(--tg-safe-area-inset-bottom, 0px);
+html,
+body {
+  margin: 0;
+  height: var(--app-height);
+  overflow: clip;
+  overscroll-behavior: none;
+}
+.app-screen {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #141414;
+}
+.app-screen > header {
+  flex: none;
+  padding-top: var(--app-header-padding) !important;
+}
+.app-list {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.app-list > * {
+  flex-shrink: 0;
+}
+[data-home-tasks] {
+  gap: clamp(8px, calc(var(--app-content-height) * .035), 20px);
+  padding: 8px 24px;
+}
+[data-project-tasks] {
+  margin: 0 24px;
+}
+[data-calendar-grid] {
+  flex: none;
+  padding-top: clamp(4px, calc((var(--app-content-height) - 320px) * .07), 16px) !important;
+}
+[data-calendar-grid] > div:nth-child(2) {
+  row-gap: clamp(2px, calc((var(--app-content-height) - 430px) * .03), 6px) !important;
+}
+.app-screen [data-calendar-grid] > div:nth-child(2) > :is(button, div) {
+  height: clamp(18px, calc((var(--app-content-height) - 328px) / 6), 44px) !important;
+  padding-top: clamp(1px, calc((var(--app-content-height) - 360px) * .05), 6px) !important;
+}
+[data-calendar-grid] + .app-list {
+  margin-top: clamp(4px, calc((var(--app-content-height) - 320px) * .06), 14px);
+}
+.app-screen .chart-figure > svg {
+  height: clamp(36px, calc(var(--app-content-height) * .35 - 65px), 192px) !important;
+}
+.habits-main {
+  container-type: size;
+}
+.habit-heatmap {
+  flex: none;
+  padding-block: clamp(4px, calc((var(--app-content-height) - 385px) * .08), 12px);
+}
+.heatmap-bars {
+  height: clamp(12px, calc((var(--app-content-height) - 385px) * .13), 32px);
+}
+.heatmap-cell {
+  max-height: clamp(12px, calc((var(--app-content-height) - 362px) * .11), 24px);
+}
+.habit-list {
+  gap: clamp(4px, calc(var(--app-content-height) * .012), 8px);
+  padding: 0 20px 4px;
+}
+.habit-list article {
+  padding-block: clamp(2px, calc((var(--app-content-height) - 450px) * .035), 8px) !important;
+}
+.habit-trend svg {
+  height: clamp(24px, calc((var(--app-content-height) - 320px) * .14), 40px);
+}
+@container (max-height: 330px) {
+  .habit-heatmap {
+    padding-block: 4px;
+  }
+  .heatmap-key {
+    margin-bottom: 4px;
+  }
+  .heatmap-dates {
+    margin-top: 4px;
+  }
+  .habit-list {
+    padding-bottom: 2px;
+  }
+  .habit-list article {
+    gap: 0 !important;
+  }
+  .habit-list article .habit-check {
+    width: 18px !important;
+    height: 18px !important;
+  }
+  .habit-list article p[style] {
+    line-height: 14px !important;
+  }
+  .habit-trend {
+    max-width: 28%;
+  }
+}
+@media (min-width: 700px) {
+  .app-screen:has(> [data-calendar-grid]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .app-screen:has(> [data-calendar-grid]) > :is(header, .app-dock) {
+    grid-column: 1 / -1;
+  }
+  .app-screen > .habits-main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+.app-dock {
+  flex: none;
+  display: grid;
+  grid-template-rows: minmax(42px, auto) auto;
+  align-items: end;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.app-dock > .task-composer,
+.app-dock > .home-block-create {
+  grid-area: 1 / 1;
+}
+.app-dock > .task-composer,
+.app-dock > .od-nav {
+  position: relative;
+  inset: auto;
+}
+.app-dock > .od-nav {
+  grid-area: 2 / 1;
+  margin: 0 28px !important;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app-dock > .home-block-create {
+  justify-self: end;
+  margin-right: 20px;
+}
+.app-dock:has(.home-block-create) > .task-composer {
+  margin-right: 74px !important;
+}
+[data-keyboard-open] .app-dock > :is(.od-nav, .home-block-create) {
+  visibility: hidden;
+}
+[data-keyboard-open] .app-dock > .task-composer:focus-within:not(:has(.composer-popover:not([hidden]))) {
+  position: absolute;
+  left: var(--app-safe-left);
+  right: var(--app-safe-right);
+  bottom: calc(var(--app-height) - var(--app-visible-top) - var(--app-visible-height) + 8px);
+  margin-right: 20px !important;
+}
+.app-screen :is(.composer-popover, .period-popover, .habit-add-panel, .home-block-overlay):not([hidden]) {
+  box-sizing: border-box;
+  top: var(--app-visible-top, 0px);
+  bottom: auto;
+  height: var(--app-visible-height, var(--app-height));
+  overflow-y: auto;
+  padding-top: max(16px, calc(var(--app-safe-top) - var(--app-visible-top, 0px)));
+  padding-bottom: 16px;
+  overscroll-behavior: contain;
+  align-items: safe center;
+  justify-content: safe center;
+}
+.app-screen :is(.composer-modal-card, .habit-add-content) {
+  max-height: 100%;
 }
 .live-task {
   display: flex;
@@ -56,6 +237,13 @@ body {
   color: #141414;
   background: #fff;
   font-family: Manrope, system-ui, sans-serif;
+}
+[data-keyboard-open] .live-editor[open] {
+  box-sizing: border-box;
+  top: max(var(--app-safe-top), var(--app-visible-top));
+  bottom: auto;
+  margin: 0 auto;
+  max-height: calc(var(--app-visible-height) - max(0px, var(--app-safe-top) - var(--app-visible-top)) - 8px);
 }
 .live-editor::backdrop {
   background: #10161066;
