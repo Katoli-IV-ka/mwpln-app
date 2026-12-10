@@ -9,6 +9,61 @@
   telegram?.ready();
   telegram?.expand();
 
+  const root = document.documentElement;
+  const viewport = window.visualViewport;
+  const editable = [
+    "textarea:not([readonly])",
+    'input:not([readonly]):is(:not([type]), [type="text"], [type="number"], [type="search"], [type="tel"], [type="email"], [type="url"], [type="password"])',
+    '[contenteditable="true"]',
+  ].join(", ");
+  let appHeight = window.innerHeight;
+  let appWidth = window.innerWidth;
+  let keyboardOpen = false;
+  let resizeFrame = 0;
+
+  function updateViewport() {
+    resizeFrame = 0;
+    const zoomed = viewport && Math.abs(viewport.scale - 1) > 0.02;
+    const browserHeight = zoomed
+      ? window.innerHeight
+      : viewport?.height || window.innerHeight;
+    const telegramHeight = launchData && telegram?.viewportHeight;
+    const visibleHeight = Math.min(
+      window.innerHeight,
+      browserHeight,
+      telegramHeight || Infinity,
+    );
+    const sameWidth = window.innerWidth === appWidth;
+    const keyboardThreshold = keyboardOpen ? 24 : 90;
+    // Keep the screen at its resting height when only the keyboard changes the viewport.
+    keyboardOpen =
+      sameWidth &&
+      !zoomed &&
+      appHeight - visibleHeight > keyboardThreshold &&
+      (keyboardOpen || document.activeElement?.matches(editable));
+
+    if (!keyboardOpen) appHeight = visibleHeight;
+    appWidth = window.innerWidth;
+    root.toggleAttribute("data-keyboard-open", keyboardOpen);
+    root.style.setProperty("--app-height", appHeight + "px");
+    root.style.setProperty("--app-visible-height", visibleHeight + "px");
+    const visibleTop = zoomed ? 0 : viewport?.offsetTop || 0;
+    root.style.setProperty("--app-visible-top", visibleTop + "px");
+  }
+
+  function scheduleViewportUpdate() {
+    if (!resizeFrame) resizeFrame = requestAnimationFrame(updateViewport);
+  }
+
+  window.addEventListener("resize", scheduleViewportUpdate);
+  window.addEventListener("pageshow", scheduleViewportUpdate);
+  viewport?.addEventListener("resize", scheduleViewportUpdate);
+  viewport?.addEventListener("scroll", scheduleViewportUpdate);
+  document.addEventListener("focusin", scheduleViewportUpdate);
+  document.addEventListener("focusout", scheduleViewportUpdate);
+  if (launchData) telegram?.onEvent("viewportChanged", scheduleViewportUpdate);
+  updateViewport();
+
   const localUser = new URLSearchParams(launchData).get("user");
   let namespace = "plan.demo.";
   if (localUser) {
