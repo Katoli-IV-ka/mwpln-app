@@ -343,3 +343,11 @@ body {
 .live-task .task-details-meta { margin-top: 6px; font: 600 12px/18px Manrope, system-ui, sans-serif; color: #55595f; }
 .live-task .task-details-meta button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; }
 .live-task :is(input, textarea, button):focus-visible { outline: 2px solid #718a72; outline-offset: 3px; }
+
+/* Prevent iOS WebKit from zooming into editable text on focus. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+textarea,
+select,
+[contenteditable="true"] {
+  font-size: 16px !important;
+}

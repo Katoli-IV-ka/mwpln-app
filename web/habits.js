@@ -22,6 +22,14 @@
       var value = box.getAttribute("aria-checked") !== "true";
       box.setAttribute("aria-checked", String(value));
       states[box.dataset.checkId] = value;
+      box.dispatchEvent(new Event("change"));
+      const label = box
+        .closest("article")
+        ?.querySelector("[data-habit-status]");
+      if (label)
+        label.textContent = value
+          ? "Сегодня: выполнено"
+          : "Сегодня: не отмечено";
       try {
         window.planLocal.setItem(key, JSON.stringify(states));
       } catch (err) {}
@@ -391,6 +399,7 @@
       description.textContent = item.description;
       info.appendChild(description);
     }
+    status.dataset.habitStatus = "";
     info.appendChild(status);
     var chart = document.createElement("div");
     chart.className = "habit-trend";
@@ -408,14 +417,6 @@
     body.append(info, chart);
     article.append(head, body);
     list.appendChild(article);
-    box.addEventListener("click", function () {
-      setTimeout(function () {
-        status.textContent =
-          box.getAttribute("aria-checked") === "true"
-            ? "Сегодня: выполнено"
-            : "Сегодня: не отмечено";
-      }, 0);
-    });
     var row = document.createElement("div");
     row.className = "heatmap-cells";
     for (var i = 0; i < 42; i++) {
@@ -431,6 +432,20 @@
     label.textContent = item.name;
     label.setAttribute("aria-label", item.name);
     grid.append(row, label);
+    row.lastElementChild.style.setProperty(
+      "--cell-color",
+      box.getAttribute("aria-checked") === "true" ? "#e9bc8e" : "#f1f2ef",
+    );
+    box.addEventListener("change", () => {
+      row.lastElementChild.style.setProperty(
+        "--cell-color",
+        box.getAttribute("aria-checked") === "true" ? "#e9bc8e" : "#f1f2ef",
+      );
+      updateBars(grid);
+    });
+    updateBars(grid);
+  }
+  function updateBars(grid) {
     var rows = grid.querySelectorAll(".heatmap-cells"),
       bars = document.querySelectorAll(".heatmap-bars span");
     bars.forEach(function (bar, index) {
@@ -467,6 +482,8 @@
       cancel ||
       (!form.hidden && (e.target === form || !form.contains(e.target)))
     ) {
+      form.reset();
+      form.elements.description.style.height = "";
       form.hidden = true;
       var b = document.querySelector("[data-habit-add]");
       if (b) b.setAttribute("aria-expanded", "false");
@@ -516,10 +533,8 @@
       countSets: form.elements.countSets.checked,
       goal: form.elements.goal.value.trim(),
     };
-    items.push(item);
-    try {
-      window.planLocal.setItem(key, JSON.stringify(items));
-    } catch (err) {}
+    if (!commit([...items, item], form.querySelector(".habit-add-actions")))
+      return;
     render(item);
     form.reset();
     form.elements.description.style.height = "";
@@ -535,7 +550,7 @@
     if (e.key === "Escape") {
       var f = document.querySelector("[data-habit-form]");
       if (f && !f.hidden) {
-        f.hidden = true;
+        f.querySelector("[data-habit-cancel]").click();
         var b = document.querySelector("[data-habit-add]");
         if (b) {
           b.setAttribute("aria-expanded", "false");
@@ -545,8 +560,188 @@
     }
   });
   init();
-  new MutationObserver(init).observe(document.documentElement, {
-    childList: true,
-    subtree: true,
+  const overlay = document.querySelector(".habit-view-overlay");
+  const view = overlay.querySelector("form");
+  const title = view.querySelector("#habit-view-title");
+  const description = view.querySelector("[data-view-description]");
+  const submit = view.querySelector("[type=submit]");
+  const actions = view.querySelector(".habit-view-actions");
+  const list = document.querySelector(".habit-list");
+  const grid = document.querySelector(".heatmap-grid");
+  let active;
+
+  function showError(anchor, text) {
+    let error = anchor.parentNode.querySelector("[role=alert]");
+    if (!error) {
+      error = document.createElement("p");
+      error.setAttribute("role", "alert");
+      anchor.before(error);
+    }
+    error.textContent = text;
+  }
+  function commit(next, anchor) {
+    try {
+      window.planLocal.setItem(key, JSON.stringify(next));
+      items = next;
+      anchor.parentNode.querySelector("[role=alert]")?.remove();
+      return true;
+    } catch {
+      showError(
+        anchor,
+        "Не удалось сохранить привычки. Проверьте свободное место.",
+      );
+      return false;
+    }
+  }
+  function openView(item) {
+    active = item;
+    title.textContent = item.name;
+    description.textContent = item.description || "";
+    view.elements.weeklyCount.value = item.weeklyCount || 7;
+    view.elements.goal.value = item.goal ?? "";
+    view.elements.unit.value = item.unit || "";
+    view.elements.countSets.checked = !!item.countSets;
+    view.querySelector("[role=alert]")?.remove();
+    submit.hidden = true;
+    overlay.hidden = false;
+    view.scrollTop = 0;
+    view.querySelector(".habit-view-edit").focus({ preventScroll: true });
+  }
+  function closeView() {
+    overlay.hidden = true;
+    const card = Array.from(list.children).find(
+      (el) => el.dataset.customHabit === active.id,
+    );
+    (
+      card?.querySelector('[aria-label="Открыть привычку"]') ||
+      document.querySelector("[data-habit-add]")
+    ).focus({ preventScroll: true });
+    active = null;
+  }
+  function refresh() {
+    const scroll = list.scrollTop;
+    list.replaceChildren();
+    grid.replaceChildren();
+    document.querySelector("[data-heatmap-popover]").hidden = true;
+    items.forEach(render);
+    if (!items.length)
+      document
+        .querySelectorAll(".heatmap-bars span")
+        .forEach((bar) => bar.style.setProperty("--bar-height", "0%"));
+    list.scrollTop = scroll;
+    closeView();
+  }
+  list.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-custom-habit]");
+    if (!card || event.target.closest(".habit-check")) return;
+    const item = items.find((i) => i.id === card.dataset.customHabit);
+    if (item) openView(item);
   });
+  function editText(field) {
+    field.setAttribute("contenteditable", "plaintext-only");
+    if (!field.isContentEditable) field.contentEditable = "true";
+    field.focus();
+    const range = document.createRange();
+    range.selectNodeContents(field);
+    range.collapse(false);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  for (const field of [title, description]) {
+    field.onclick = () => {
+      if (!field.isContentEditable) editText(field);
+    };
+    field.onkeydown = (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      if (!field.isContentEditable) {
+        event.preventDefault();
+        editText(field);
+      } else if (field === title) {
+        event.preventDefault();
+        field.blur();
+      }
+    };
+    field.onblur = () => {
+      if (!field.isContentEditable) return;
+      const text = field.innerText.trim();
+      field.removeAttribute("contenteditable");
+      field.textContent =
+        field === title ? text.replace(/\s*\n\s*/g, " ") : text;
+    };
+  }
+  view.querySelector(".habit-view-edit").onclick = () => editText(title);
+  view.querySelector(".habit-field-edit").onclick = () => editText(description);
+  view.oninput = () => {
+    submit.hidden = false;
+  };
+  view.querySelectorAll("[data-view-step]").forEach((button) => {
+    button.onclick = () => {
+      const field = view.elements.weeklyCount;
+      field.value = Math.max(
+        1,
+        Math.min(
+          7,
+          (Number(field.value) || 1) + Number(button.dataset.viewStep),
+        ),
+      );
+      submit.hidden = false;
+    };
+  });
+  overlay.onclick = (event) => {
+    if (event.target === overlay || event.target.closest("[data-view-cancel]"))
+      closeView();
+  };
+  document.addEventListener("keydown", (event) => {
+    if (!overlay.hidden && event.key === "Escape") closeView();
+  });
+  view.querySelector("[data-view-delete]").onclick = () => {
+    if (!confirm("Удалить привычку «" + active.name + "»?")) return;
+    if (
+      commit(
+        items.filter((item) => item.id !== active.id),
+        actions,
+      )
+    )
+      refresh();
+  };
+  view.onsubmit = (event) => {
+    event.preventDefault();
+    if (!active) return;
+    document.activeElement.blur();
+    const name = title.textContent.trim();
+    const details = description.textContent.trim();
+    if (!name || name.length > 60 || details.length > 200) {
+      showError(
+        actions,
+        !name
+          ? "Введите название привычки"
+          : "До 60 символов в названии и до 200 в описании.",
+      );
+      editText(!name || name.length > 60 ? title : description);
+      return;
+    }
+    const weeklyCount = Number(view.elements.weeklyCount.value);
+    const goal = view.elements.goal.value;
+    const unit = view.elements.unit.value.trim();
+    const countSets = view.elements.countSets.checked;
+    const updated = {
+      ...active,
+      name,
+      description: details,
+      weeklyCount,
+      frequency: weeklyCount === 7 ? "daily" : "weekly",
+      goal,
+      unit,
+      countSets,
+      countQuantity: !!(goal || unit || countSets),
+    };
+    if (
+      commit(
+        items.map((item) => (item.id === active.id ? updated : item)),
+        actions,
+      )
+    )
+      refresh();
+  };
 })();

@@ -129,8 +129,11 @@
     if (
       overlay &&
       (e.target === overlay || e.target.closest("[data-cancel-block]"))
-    )
+    ) {
+      overlay.querySelector("form").reset();
+      overlay.querySelector("input").setCustomValidity("");
       overlay.hidden = true;
+    }
   });
   document.addEventListener("submit", function (e) {
     if (!e.target.matches(".home-block-dialog")) return;

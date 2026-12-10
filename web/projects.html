@@ -97,37 +97,37 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 .composer-date-grid button[aria-current="date"],.period-days button[aria-current="date"],[data-calendar-grid] > div:nth-child(2) > button[aria-current="date"]{background:rgba(233,188,142,.76)!important;color:#34201f!important;border-radius:12px!important;box-shadow:0 2px 14px rgba(226,140,85,.24)!important;position:relative;z-index:1}
 [data-calendar-grid] > div:nth-child(2) > button[aria-current="date"] > span:first-child{color:#34201f!important}
 </style><style>
-</style><style>.task-composer{z-index:42!important}.task-composer:has(.composer-popover:not([hidden])){z-index:150!important}.home-block-create{z-index:42!important}</style><script src="https://telegram.org/js/telegram-web-app.js?65"></script><link href="/app.css" rel="stylesheet"/></head>
+</style><style>.task-composer{z-index:42!important}.task-composer:has(.composer-popover:not([hidden])){z-index:150!important}.home-block-create{z-index:42!important}</style><script src="https://telegram.org/js/telegram-web-app.js?65"></script><link href="/app.css" rel="stylesheet"/><link href="/panels.css" rel="stylesheet"/></head>
 <body>
 
 
 <div class="app-screen">
 <header style="position: relative; padding: 40px 25px 0; display: flex; flex-direction: column">
-<div style="display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:0"><h1 style="margin:0;font-size:34px;line-height:38px;font-weight:800;letter-spacing:-0.85px;color:#141414">Проекты</h1><div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;line-height:20px;color:#55595f"><span>Выполнено</span><span data-week-total="">25 задач</span><span>за период</span><button aria-controls="period-calendar" aria-expanded="false" class="period-select" data-period-toggle="" type="button">12–18 ноября</button></div></div>
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:0"><div class="project-title-row"><h1 style="margin:0;font-size:34px;line-height:38px;font-weight:800;letter-spacing:-0.85px;color:#141414">Проекты</h1><button type="button" class="project-add-toggle" data-project-add aria-label="Добавить проект" aria-expanded="false">+</button></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;line-height:20px;color:#55595f"><span>Выполнено</span><span data-week-total="">0 задач</span><span>за период</span><button aria-controls="period-calendar" aria-expanded="false" class="period-select" data-period-toggle="" type="button">12–18 ноября</button></div></div>
 <div aria-label="Выбор периода" aria-modal="true" class="period-popover" data-period-panel="" hidden="" id="period-calendar" role="dialog"><div class="period-month"><button aria-label="Предыдущий месяц" data-month-step="-1" type="button">‹</button><strong data-month-label=""></strong><button aria-label="Следующий месяц" data-month-step="1" type="button">›</button></div><div class="period-top"><strong>Показать выполненные задачи с <button aria-label="Изменить дату начала" aria-pressed="false" data-edit-boundary="start" data-range-start="" type="button">12 ноя</button> по <button aria-label="Изменить дату окончания" aria-pressed="false" data-edit-boundary="end" data-range-end="" type="button">18 ноя</button></strong></div><div aria-hidden="true" class="period-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="period-days" data-calendar-days=""></div><div class="period-bottom"><span data-period-error="" role="status"></span><button data-period-close="" type="button">Отменить</button><button data-period-apply="" type="button">Применить</button></div></div>
 </header>
 <!-- Динамика проектов -->
 <main style="display:flex;flex-direction:column;flex:none">
-<div aria-label="Доли задач по проектам за выбранную неделю" class="chart-legend">
-<button aria-pressed="false" class="project-filter" data-project="Входящие" style="--project-color:#c97052" type="button"><i style="background:#c97052"></i><span>Входящие</span><strong data-share="0">20%</strong></button><button aria-pressed="true" class="project-filter" data-project="Дизайн" style="--project-color:#b8a7ca" type="button"><i style="background:#b8a7ca"></i><span>Дизайн</span><strong data-share="1">32%</strong></button><button aria-pressed="false" class="project-filter" data-project="Разработка" style="--project-color:#8fb1d6" type="button"><i style="background:#8fb1d6"></i><span>Разработка</span><strong data-share="2">24%</strong></button><button aria-pressed="false" class="project-filter" data-project="Бренд" style="--project-color:#e9bc8e" type="button"><i style="background:#e9bc8e"></i><span>Бренд</span><strong data-share="3">12%</strong></button><button aria-pressed="false" class="project-filter" data-project="Маркетинг" style="--project-color:#a9cdb3" type="button"><i style="background:#a9cdb3"></i><span>Маркетинг</span><strong data-share="4">12%</strong></button>
+<div aria-label="Доли задач по проектам за выбранный период" class="chart-legend">
 </div>
-<p class="period-empty" data-period-empty="" hidden="">За этот период нет выполненных задач</p><div class="chart-figure"><svg aria-label="Распределение выполненных задач по проектам за четыре недели. Значения для выбранной недели приведены в легенде." preserveaspectratio="none" role="img" style="width:100%;height:192px;display:block;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 64%,rgba(0,0,0,.28) 90%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 64%,rgba(0,0,0,.28) 90%,transparent 100%)" viewbox="0 0 390 150"><defs><filter filterunits="userSpaceOnUse" height="184" id="upper-line-halo" width="414" x="-12" y="-16"><fegaussianblur stddeviation="3.2"></fegaussianblur><feoffset dy="-4"></feoffset></filter><lineargradient id="area-0" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c97052" stop-opacity=".58"></stop><stop offset="1" stop-color="#c97052" stop-opacity=".22"></stop></lineargradient><lineargradient id="area-1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b8a7ca" stop-opacity=".58"></stop><stop offset="1" stop-color="#b8a7ca" stop-opacity=".22"></stop></lineargradient><lineargradient id="area-2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8fb1d6" stop-opacity=".58"></stop><stop offset="1" stop-color="#8fb1d6" stop-opacity=".22"></stop></lineargradient><lineargradient id="area-3" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e9bc8e" stop-opacity=".58"></stop><stop offset="1" stop-color="#e9bc8e" stop-opacity=".22"></stop></lineargradient><lineargradient id="area-4" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a9cdb3" stop-opacity=".58"></stop><stop offset="1" stop-color="#a9cdb3" stop-opacity=".22"></stop></lineargradient></defs><path d="M 0 136.80 C 88.4 136.80 41.6 128.88 130.0 128.88 C 218.4 128.88 171.6 130.20 260.0 130.20 C 348.4 130.20 301.6 123.60 390.0 123.60 L 390 150.00 C 301.6 150.00 348.4 150.00 260.0 150.00 C 171.6 150.00 218.4 150.00 130.0 150.00 C 41.6 150.00 88.4 150.00 0.0 150.00 Z" fill="url(#area-0)"></path><path d="M 0 84.00 C 88.4 84.00 41.6 91.92 130.0 91.92 C 218.4 91.92 171.6 70.80 260.0 70.80 C 348.4 70.80 301.6 81.36 390.0 81.36 L 390 123.60 C 301.6 123.60 348.4 130.20 260.0 130.20 C 171.6 130.20 218.4 128.88 130.0 128.88 C 41.6 128.88 88.4 136.80 0.0 136.80 Z" fill="url(#area-1)"></path><path d="M 0 51.00 C 88.4 51.00 41.6 49.68 130.0 49.68 C 218.4 49.68 171.6 44.40 260.0 44.40 C 348.4 44.40 301.6 49.68 390.0 49.68 L 390 81.36 C 301.6 81.36 348.4 70.80 260.0 70.80 C 171.6 70.80 218.4 91.92 130.0 91.92 C 41.6 91.92 88.4 84.00 0.0 84.00 Z" fill="url(#area-2)"></path><path d="M 0 31.20 C 88.4 31.20 41.6 33.84 130.0 33.84 C 218.4 33.84 171.6 31.20 260.0 31.20 C 348.4 31.20 301.6 33.84 390.0 33.84 L 390 49.68 C 301.6 49.68 348.4 44.40 260.0 44.40 C 171.6 44.40 218.4 49.68 130.0 49.68 C 41.6 49.68 88.4 51.00 0.0 51.00 Z" fill="url(#area-3)"></path><path d="M 0 18.00 C 88.4 18.00 41.6 18.00 130.0 18.00 C 218.4 18.00 171.6 18.00 260.0 18.00 C 348.4 18.00 301.6 18.00 390.0 18.00 L 390 33.84 C 301.6 33.84 348.4 31.20 260.0 31.20 C 171.6 31.20 218.4 33.84 130.0 33.84 C 41.6 33.84 88.4 31.20 0.0 31.20 Z" fill="url(#area-4)"></path><path d="M 0 136.80 C 88.4 136.80 41.6 128.88 130.0 128.88 C 218.4 128.88 171.6 130.20 260.0 130.20 C 348.4 130.20 301.6 123.60 390.0 123.60" fill="none" stroke="#c97052" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"></path><path d="M 0 84.00 C 88.4 84.00 41.6 91.92 130.0 91.92 C 218.4 91.92 171.6 70.80 260.0 70.80 C 348.4 70.80 301.6 81.36 390.0 81.36" fill="none" stroke="#9b84b4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"></path><path d="M 0 51.00 C 88.4 51.00 41.6 49.68 130.0 49.68 C 218.4 49.68 171.6 44.40 260.0 44.40 C 348.4 44.40 301.6 49.68 390.0 49.68" fill="none" stroke="#8fb1d6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"></path><path d="M 0 18 L 390 18" fill="none" stroke="#a9cdb3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"></path><path d="M 0 31.20 C 88.4 31.20 41.6 33.84 130.0 33.84 C 218.4 33.84 171.6 31.20 260.0 31.20 C 348.4 31.20 301.6 33.84 390.0 33.84" fill="none" stroke="#e9bc8e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path><line data-chart-cursor="" pointer-events="none" stroke="#141414" stroke-dasharray="3 4" stroke-opacity=".55" stroke-width="1" x1="388" x2="388" y1="12" y2="150"></line></svg><div aria-label="Выбрать неделю" class="chart-weeks"><button data-pick-week="0" type="button">22 окт</button><button data-pick-week="1" type="button">29 окт</button><button data-pick-week="2" type="button">5 ноя</button><button aria-pressed="true" data-pick-week="3" type="button">12 ноя</button></div></div>
+<p class="period-empty" data-period-empty="" hidden="">За этот период нет выполненных задач</p><div class="chart-figure" hidden><svg aria-label="Распределение выполненных задач по проектам за четыре недели. Значения для выбранной недели приведены в легенде." preserveaspectratio="none" role="img" style="width:100%;height:192px;display:block;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 64%,rgba(0,0,0,.28) 90%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 64%,rgba(0,0,0,.28) 90%,transparent 100%)" viewbox="0 0 390 150"><defs><filter filterunits="userSpaceOnUse" height="184" id="upper-line-halo" width="414" x="-12" y="-16"><fegaussianblur stddeviation="3.2"></fegaussianblur><feoffset dy="-4"></feoffset></filter></defs><line data-chart-cursor="" pointer-events="none" stroke="#141414" stroke-dasharray="3 4" stroke-opacity=".55" stroke-width="1" x1="388" x2="388" y1="12" y2="150"></line></svg><div aria-label="Выбрать неделю" class="chart-weeks"></div></div>
 </main>
 <section aria-label="Задачи проекта Дизайн" class="app-list" data-project-tasks="">
 <h2 data-project-heading="" style="margin:16px 0 8px;font-size:16px;line-height:24px;font-weight:400;color:#55595f">Задачи: <button aria-label="Выбрать проект для списка задач" data-project-heading-toggle="" style="font:inherit;color:#141414" type="button"><strong style="font-size:inherit;font-weight:700">Дизайн</strong></button></h2><div aria-live="polite" data-added-tasks=""></div><p data-no-project-tasks="" hidden="" style="font-size:14px;color:#55595f">Добавленных задач для этого проекта пока нет.</p>
 </section>
 <div class="app-dock">
+<button type="button" class="project-settings-trigger" data-project-settings aria-label="Настройки проектов"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path></svg></button>
 <form class="task-composer" data-task-composer="">
 <label class="sr-only" for="task-text">Текст задачи</label>
 <div class="composer-row"><button aria-label="Начать ввод задачи" class="composer-add" type="button"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M10 3v14M3 10h14"></path></svg></button><textarea id="task-text" maxlength="500" name="task" placeholder="Что нужно сделать?" required="" rows="1"></textarea><button aria-label="Голосовой ввод" aria-pressed="false" class="composer-mic" type="button"><svg aria-hidden="true" viewbox="0 0 20 20"><rect height="10" rx="3" width="6" x="7" y="2.5"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M7.5 17.5h5"></path></svg></button><button aria-label="Добавить задачу" class="composer-send" disabled="" type="submit"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"></path></svg></button></div>
 <span class="voice-status" hidden="" role="status"></span>
 <div class="composer-footer">
 <div class="composer-options">
-<button aria-expanded="false" class="composer-chip" data-composer-project-toggle="" type="button">Дизайн</button><select aria-hidden="true" hidden="" name="project" tabindex="-1"><option value="">Входящие</option><option selected="">Дизайн</option><option>Разработка</option><option>Бренд</option><option>Маркетинг</option></select>
+<button aria-expanded="false" class="composer-chip" data-composer-project-toggle="" type="button">Входящие</button><select aria-hidden="true" hidden name="project" tabindex="-1"></select>
 <button aria-expanded="false" class="composer-chip" data-composer-date-toggle="" type="button">Дата</button><input name="date" type="hidden"/><input name="time" type="hidden"/><input name="timeEnd" type="hidden"/>
 </div>
 </div>
-<div class="composer-popover" data-composer-project-panel="" hidden=""><div aria-label="Выбор проекта" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-heading">Выберите проект</div><div aria-label="Проекты" class="composer-project-list" role="group"><button data-composer-project="" type="button">Входящие</button><button data-composer-project="Дизайн" type="button">Дизайн</button><button data-composer-project="Разработка" type="button">Разработка</button><button data-composer-project="Бренд" type="button">Бренд</button><button data-composer-project="Маркетинг" type="button">Маркетинг</button></div><div class="composer-panel-actions"><button data-composer-cancel="" type="button">Отменить</button><button data-composer-project-apply="" type="button">Применить</button></div></div></div>
+<div class="composer-popover" data-composer-project-panel="" hidden=""><div aria-label="Выбор проекта" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-heading">Выберите проект</div><div aria-label="Проекты" class="composer-project-list" role="group"></div><div class="composer-panel-actions"><button data-composer-cancel="" type="button">Отменить</button><button data-composer-project-apply="" type="button">Применить</button></div></div></div>
 <div class="composer-popover" data-composer-date-panel="" hidden=""><div aria-label="Выбор даты" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-month"><strong data-composer-month=""></strong><button aria-label="Предыдущий месяц" data-composer-step="-1" type="button">‹</button><button aria-label="Следующий месяц" data-composer-step="1" type="button">›</button></div><div class="composer-panel-subtitle">Выберите дату задачи</div><div aria-hidden="true" class="composer-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="composer-date-grid" data-composer-days=""></div><div class="composer-time-label"><span>Время</span><label>с <input aria-describedby="composer-time-error" aria-label="Время начала" autocomplete="off" data-composer-time="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label><label>до <input aria-describedby="composer-time-error" aria-label="Время окончания" autocomplete="off" data-composer-time-end="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label></div><div class="composer-time-error" hidden="" id="composer-time-error" role="status"></div><div class="composer-panel-actions"><button data-composer-clear="" type="button">Без даты</button><button data-composer-cancel="" type="button">Отменить</button><button data-composer-apply="" type="button">Применить</button></div></div></div>
 </form>
 <!-- НАВИГАЦИЯ -->
@@ -139,4 +139,161 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 
 
 
-<script src="/platform/telegram.js"></script><script src="/app.js"></script><script src="/composer.js"></script><script src="/projects.js"></script></body></html>
+<form aria-labelledby="project-add-heading" aria-modal="true" class="project-add-panel" data-project-form="" hidden="" role="dialog">
+ <div class="project-add-content">
+  <h2 id="project-add-heading">
+   Новый проект
+  </h2>
+  <input aria-label="Название проекта" autocomplete="off" maxlength="60" name="name" placeholder="Название проекта" required="" type="text"/>
+  <textarea aria-label="Описание проекта" maxlength="200" name="description" placeholder="Описание проекта" rows="1"></textarea>
+  <span class="project-color-label" id="project-color-label">
+   Цвет
+  </span>
+  <input name="color" type="hidden" value="#c97052"/>
+  <details class="project-color-picker">
+   <summary aria-labelledby="project-color-label project-color-selected">
+    <span class="project-color-dot" data-color-dot="" style="--swatch:#c97052">
+    </span>
+    <span id="project-color-selected">
+     Терракотовый
+    </span>
+    <span aria-hidden="true" class="project-color-chevron">
+    </span>
+   </summary>
+   <div aria-label="Цвет проекта" class="project-color-list" role="listbox">
+    <button aria-selected="true" class="project-color-option" data-color-value="#c97052" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#c97052">
+     </span>
+     <span>
+      Терракотовый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#b8a7ca" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#b8a7ca">
+     </span>
+     <span>
+      Сиреневый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#8fb1d6" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#8fb1d6">
+     </span>
+     <span>
+      Голубой
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#e9bc8e" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#e9bc8e">
+     </span>
+     <span>
+      Песочный
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#a9cdb3" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#a9cdb3">
+     </span>
+     <span>
+      Зелёный
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#e6675f" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#e6675f">
+     </span>
+     <span>
+      Коралловый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#e28c55" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#e28c55">
+     </span>
+     <span>
+      Оранжевый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#e4c66b" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#e4c66b">
+     </span>
+     <span>
+      Жёлтый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#a8b67c" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#a8b67c">
+     </span>
+     <span>
+      Оливковый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#82bfa8" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#82bfa8">
+     </span>
+     <span>
+      Мятный
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#79b8b7" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#79b8b7">
+     </span>
+     <span>
+      Бирюзовый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#738fba" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#738fba">
+     </span>
+     <span>
+      Синий
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#9b84b4" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#9b84b4">
+     </span>
+     <span>
+      Фиолетовый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#d99fad" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#d99fad">
+     </span>
+     <span>
+      Розовый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#9da7a3" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#9da7a3">
+     </span>
+     <span>
+      Серый
+     </span>
+    </button>
+    <button aria-selected="false" class="project-color-option" data-color-value="#a98170" role="option" type="button">
+     <span class="project-color-dot" style="--swatch:#a98170">
+     </span>
+     <span>
+      Коричневый
+     </span>
+    </button>
+   </div>
+  </details>
+  <label class="project-check">
+   Не учитывать в статистике
+   <input name="excludeStats" type="checkbox"/>
+  </label>
+  <p class="project-error" hidden="" role="alert">
+  </p>
+  <div class="project-actions">
+   <button data-project-delete="" hidden="" type="button">
+    Удалить
+   </button>
+   <button data-project-cancel="" type="button">
+    Отменить
+   </button>
+   <button type="submit">
+    Добавить проект
+   </button>
+  </div>
+ </div>
+</form>
+
+<div class="project-settings-overlay" data-project-settings-panel hidden><div class="project-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="project-settings-title"><h2 id="project-settings-title">Настройки проектов</h2><div data-project-settings-list></div><button type="button" class="project-settings-close" data-settings-close>Закрыть</button></div></div>
+<script src="/platform/telegram.js"></script><script src="/app.js"></script><script src="/composer.js"></script><script src="/project-settings.js"></script><script src="/projects.js"></script></body></html>

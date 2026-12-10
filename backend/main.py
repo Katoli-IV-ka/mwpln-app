@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from .database import ROOT, database_url, migrate, open_engine, production
+from .catalog import catalogs
+from .projects import router as project_router
 from .tasks.api import router
 from .tasks.repository import tasks
 
@@ -31,12 +33,14 @@ async def lifespan(app):
 def create_app():
     app = FastAPI(title="Plan App", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.include_router(router)
+    app.include_router(project_router)
 
     @app.get("/health/ready")
     def readiness(request: Request):
         try:
             with request.app.state.engine.connect() as conn:
                 conn.execute(select(tasks).limit(0))
+                conn.execute(select(catalogs).limit(0))
         except SQLAlchemyError:
             raise HTTPException(503, "Database unavailable or migrations pending") from None
         return {"status": "ready"}

@@ -39,18 +39,14 @@
       days = Math.round((last - first) / 86400000) + 1,
       mode = days <= 14 ? "day" : days <= 62 ? "week" : "month",
       all = [];
-    const projects = Array.from(
-      document.querySelectorAll(".project-filter"),
-      (el) => el.dataset.project,
-    );
-    for (const task of window.planTasks || []) {
-      if (!task.completedAt) continue;
+    const included = projects.filter((p) => !p.excludeStats);
+    const size = included.length;
+    const indices = new Map(included.map((p, i) => [projectValue(p), i]));
+    for (const task of planTasks) {
+      if (!task.completedAt || !indices.has(task.project)) continue;
       const date = window.planDate(new Date(task.completedAt));
-      if (date < start || date > end) continue;
-      const counts = projects.map((name) =>
-        Number(name === (task.project || "Входящие")),
-      );
-      all.push({ date, counts });
+      if (date >= start && date <= end)
+        all.push({ date, index: indices.get(task.project) });
     }
     buckets = [];
     var cursor = first;
@@ -67,12 +63,8 @@
         rows = all.filter(function (r) {
           return r.date >= iso(cursor) && r.date <= iso(limit);
         }),
-        counts = [0, 0, 0, 0, 0];
-      rows.forEach(function (r) {
-        r.counts.forEach(function (n, i) {
-          counts[i] += n;
-        });
-      });
+        counts = Array(size).fill(0);
+      for (const row of rows) counts[row.index]++;
       buckets.push({
         start: iso(cursor),
         end: iso(limit),
@@ -84,8 +76,7 @@
     const fig = document.querySelector(".chart-figure");
     const svg = fig.querySelector("svg"),
       labels = fig.querySelector(".chart-weeks");
-    const paths = svg.querySelectorAll("path");
-    const totals = [0, 0, 0, 0, 0];
+    const totals = Array(size).fill(0);
     buckets.forEach((b) => b.counts.forEach((v, i) => (totals[i] += v)));
     const total = sum(totals);
     const mod = total % 100,
@@ -109,33 +100,70 @@
     svg.querySelector("[data-chart-cursor]").style.display = "none";
     const step = 390 / buckets.length;
     const defs = svg.querySelector("defs");
-    const owners = [0, 1, 2, 4, 3];
-    owners.forEach((project, stroke) => {
-      const line = paths[5 + stroke];
-      const id = "project-line-fade-" + project;
-      let gradient = defs.querySelector("#" + id);
-      if (!gradient) {
-        gradient = document.createElementNS(svg.namespaceURI, "linearGradient");
-        gradient.id = id;
-        gradient.setAttribute("gradientUnits", "userSpaceOnUse");
-        gradient.setAttribute("x2", "390");
-        gradient.dataset.color = line.getAttribute("stroke");
-        defs.append(gradient);
-      }
-      gradient.replaceChildren();
-      buckets.forEach((bucket, index) => {
-        const stop = document.createElementNS(svg.namespaceURI, "stop");
-        stop.setAttribute("offset", (index + 0.5) / buckets.length);
-        stop.setAttribute("stop-color", gradient.dataset.color);
-        stop.setAttribute(
-          "stop-opacity",
-          bucket.counts[project] > 0 ? "1" : "0",
+    const cursorLine = svg.querySelector("[data-chart-cursor]");
+    const haloFilter = defs.querySelector("filter");
+    defs.replaceChildren(haloFilter);
+    svg.replaceChildren(defs, cursorLine);
+    const owners = included.map((_, i) => i);
+    const paths = [];
+    function node(tag, attributes, parent) {
+      const el = document.createElementNS(svg.namespaceURI, tag);
+      for (const [name, value] of Object.entries(attributes))
+        el.setAttribute(name, value);
+      if (parent) parent.append(el);
+      else svg.insertBefore(el, cursorLine);
+      return el;
+    }
+    included.forEach(({ color }, i) => {
+      const gradient = node(
+        "linearGradient",
+        { id: "area-" + i, x1: 0, x2: 0, y1: 0, y2: 1 },
+        defs,
+      );
+      for (const [offset, opacity] of [
+        [0, 0.58],
+        [1, 0.22],
+      ])
+        node(
+          "stop",
+          { offset, "stop-color": color, "stop-opacity": opacity },
+          gradient,
         );
-        gradient.append(stop);
+      paths.push(node("path", { fill: "url(#area-" + i + ")" }));
+    });
+    included.forEach(({ color }) => {
+      paths.push(
+        node("path", {
+          fill: "none",
+          stroke: color,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "stroke-width": 2.7,
+        }),
+      );
+    });
+    owners.forEach((project, stroke) => {
+      const line = paths[size + stroke];
+      const id = "project-line-fade-" + project;
+      const gradient = node(
+        "linearGradient",
+        { id, gradientUnits: "userSpaceOnUse", x2: 390 },
+        defs,
+      );
+      buckets.forEach((bucket, index) => {
+        node(
+          "stop",
+          {
+            offset: (index + 0.5) / buckets.length,
+            "stop-color": included[project].color,
+            "stop-opacity": bucket.counts[project] > 0 ? 1 : 0,
+          },
+          gradient,
+        );
       });
       line.setAttribute("stroke", "url(#" + id + ")");
     });
-    const curves = Array.from({ length: 6 }, () => []);
+    const curves = Array.from({ length: size + 1 }, () => []);
     const commands = Array.from(paths, () => []);
     function trace(points) {
       return points
@@ -159,7 +187,7 @@
       const lines = boundaries.map(
         (points) => "M " + points[0].join(" ") + trace(points),
       );
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < size; i++) {
         const lower = boundaries[i].slice().reverse();
         commands[i].push(
           lines[i + 1] + " L " + lower[0].join(" ") + trace(lower) + " Z",
@@ -170,7 +198,7 @@
         let run = [];
         function flush() {
           if (run.length > 1)
-            commands[5 + stroke].push("M " + run[0].join(" ") + trace(run));
+            commands[size + stroke].push("M " + run[0].join(" ") + trace(run));
           run = [];
         }
         const present = (j) =>
@@ -226,56 +254,17 @@
     });
     finish(390);
     paths.forEach((path, i) => path.setAttribute("d", commands[i].join(" ")));
-    for (const project of [4, 2, 1]) {
-      const line = paths[5 + owners.indexOf(project)];
+    for (const project of owners) {
+      const line = paths[size + project];
       line.id = "outline-" + project;
-      let halo = svg.querySelector('[data-halo-project="' + project + '"]');
-      if (!halo) {
-        halo = document.createElementNS(svg.namespaceURI, "use");
-        halo.dataset.haloProject = project;
-        halo.setAttribute("href", "#" + line.id);
-        halo.setAttribute("filter", "url(#upper-line-halo)");
-        halo.setAttribute("opacity", ".48");
-        halo.setAttribute("pointer-events", "none");
-        halo.setAttribute("aria-hidden", "true");
-        svg.insertBefore(halo, paths[5]);
-      }
-      if (project === 4) continue;
-      const maskId = "top-halo-mask-" + project;
-      let mask = defs.querySelector("#" + maskId);
-      if (!mask) {
-        mask = document.createElementNS(svg.namespaceURI, "mask");
-        mask.id = maskId;
-        mask.setAttribute("maskUnits", "userSpaceOnUse");
-        mask.setAttribute("x", "0");
-        mask.setAttribute("y", "0");
-        mask.setAttribute("width", "390");
-        mask.setAttribute("height", "150");
-        const gradient = document.createElementNS(
-          svg.namespaceURI,
-          "linearGradient",
-        );
-        gradient.id = maskId + "-fade";
-        const rect = document.createElementNS(svg.namespaceURI, "rect");
-        rect.setAttribute("width", "390");
-        rect.setAttribute("height", "150");
-        rect.setAttribute("fill", "url(#" + gradient.id + ")");
-        defs.append(gradient, mask);
-        mask.append(rect);
-        halo.setAttribute("mask", "url(#" + maskId + ")");
-      }
-      const fade = defs.querySelector("#" + maskId + "-fade");
-      fade.replaceChildren();
-      buckets.forEach((bucket, index) => {
-        const exposed =
-          bucket.counts[project] > 0 &&
-          bucket.counts.slice(project + 1).every((n) => n === 0);
-        const stop = document.createElementNS(svg.namespaceURI, "stop");
-        stop.setAttribute("offset", (index + 0.5) / buckets.length);
-        stop.setAttribute("stop-color", "white");
-        stop.setAttribute("stop-opacity", exposed ? "1" : "0");
-        fade.append(stop);
+      const halo = node("use", {
+        href: "#" + line.id,
+        filter: "url(#upper-line-halo)",
+        opacity: ".48",
+        "pointer-events": "none",
+        "aria-hidden": "true",
       });
+      svg.insertBefore(halo, paths[size]);
     }
   }
   document.addEventListener("period-change", (e) => {
@@ -289,24 +278,6 @@
   initialize();
   window.addEventListener("load", initialize, { once: true });
   document.addEventListener("click", function (e) {
-    var project = e.target.closest("[data-project]");
-    if (project) {
-      var name = project.getAttribute("data-project");
-      document.querySelectorAll("[data-project]").forEach(function (item) {
-        item.setAttribute("aria-pressed", String(item === project));
-      });
-      var heading = document.querySelector("[data-project-heading] strong");
-      if (heading) heading.textContent = name;
-      var section = document.querySelector("[data-project-tasks]");
-      if (section) section.setAttribute("aria-label", "Задачи проекта " + name);
-      var examples = document.querySelector("[data-design-tasks]");
-      if (examples) examples.hidden = false;
-      var chooser = document.querySelector(
-        "[data-task-composer] select[name=project]",
-      );
-      if (chooser) chooser.value = name === "Входящие" ? "" : name;
-      document.dispatchEvent(new Event("project-selection-change"));
-    }
     var b = e.target.closest("[data-pick-week]");
     if (b) update(Number(b.getAttribute("data-pick-week")));
   });

@@ -34,20 +34,77 @@ function status(message, retry) {
 let generation = 0;
 const openTasks = new Set();
 const pendingTaskUpdates = new Map();
+let projectVersion = -1;
+let projects = [];
+let filterId = "design";
+const projectPage = !!document.querySelector("[data-project-settings]");
+const pickerToggle = composer.querySelector("[data-composer-project-toggle]");
+pickerToggle.disabled = true;
+
+function projectValue(project) {
+  return project.id === "inbox" ? "" : project.name;
+}
+
+function selectedProject() {
+  return projects.find((p) => p.id === filterId) || projects[0];
+}
+
+function projectRow(project, count) {
+  const button = document.createElement("button");
+  button.type = "button";
+  const dot = document.createElement("i");
+  dot.style.backgroundColor = project.color;
+  const label = document.createElement("span");
+  label.textContent = project.name;
+  const amount = document.createElement("strong");
+  amount.textContent = count;
+  button.append(dot, label, amount);
+  return button;
+}
+
+function projectCounts() {
+  const counts = new Map();
+  for (const task of planTasks)
+    counts.set(task.project, (counts.get(task.project) || 0) + 1);
+  return counts;
+}
+
+function applySnapshot(data, selectId) {
+  if (data.version < projectVersion) return;
+  const select = composer.elements.project;
+  const previous = projects.find((p) => projectValue(p) === select.value);
+  projects = data.projects;
+  projectVersion = data.version;
+  if (selectId) filterId = selectId;
+  filterId = selectedProject().id;
+  const chosen =
+    selectId || (!previous && projectPage)
+      ? selectedProject()
+      : projects.find((p) => p.id === previous?.id) || projects[0];
+  select.replaceChildren(
+    ...projects.map(
+      (p) =>
+        new Option(p.name, projectValue(p), p.id === "inbox", p === chosen),
+    ),
+  );
+  pickerToggle.disabled = false;
+  // Preserve any task that finished saving after the snapshot was taken.
+  const snapshot = new Map(data.tasks.map((task) => [task.id, task]));
+  for (const local of planTasks) {
+    if (local.version > (snapshot.get(local.id)?.version || 0))
+      snapshot.set(local.id, local);
+  }
+  window.planTasks = Array.from(snapshot.values());
+  document.dispatchEvent(new Event("projects-loaded"));
+  status("");
+  notifyTasks();
+}
+
 async function loadTasks() {
   const current = ++generation;
   try {
-    const tasks = await window.planRequest("/api/tasks");
-    if (current !== generation) return;
-    // A save may finish while this snapshot is in transit.
-    const snapshot = new Map(tasks.map((task) => [task.id, task]));
-    for (const local of planTasks) {
-      if (local.version > (snapshot.get(local.id)?.version || 0))
-        snapshot.set(local.id, local);
-    }
-    window.planTasks = Array.from(snapshot.values());
-    status("");
-    notifyTasks();
+    const data = await window.planRequest("/api/projects");
+    if (current === generation) applySnapshot(data);
   } catch (error) {
     if (current === generation) status(error.message, loadTasks);
   }
@@ -84,13 +141,6 @@ function editable(task) {
   return fields;
 }
 
-function selectedProject() {
-  return (
-    document.querySelector(".project-filter[aria-pressed=true]")?.dataset
-      .project || "Входящие"
-  );
-}
-
 function drawTasks() {
   const list = document.querySelector("[data-added-tasks]");
   if (!list) return;
@@ -104,7 +154,9 @@ function drawTasks() {
     if (home)
       return (task.date || planDate(new Date())) === window.homeSelectedDate;
     if (calendar) return task.date === window.calendarSelectedDate;
-    return (task.project || "Входящие") === selectedProject();
+    return (
+      selectedProject() && task.project === projectValue(selectedProject())
+    );
   });
   for (const task of tasks) {
     const row = document.createElement("details");
@@ -119,18 +171,29 @@ function drawTasks() {
       else title.removeAttribute("aria-label");
     });
     const summary = document.createElement("summary");
-    const indicator = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const indicator = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "svg",
+    );
     indicator.setAttribute("viewBox", "0 0 16 8");
     indicator.setAttribute("aria-hidden", "true");
     indicator.classList.add("task-chevron");
-    indicator.innerHTML = '<path class="indicator-closed" d="M1 4H15"/><path class="indicator-open" d="M1.5 1.5L8 6.5L14.5 1.5"/>';
+    indicator.innerHTML =
+      '<path class="indicator-closed" d="M1 4H15"/><path class="indicator-open" d="M1.5 1.5L8 6.5L14.5 1.5"/>';
     const title = document.createElement("span");
     title.className = "task-title";
     title.textContent = task.text;
     title.contentEditable = row.open ? "true" : "false";
     if (row.open) title.setAttribute("aria-label", "Название задачи");
-    title.addEventListener("click", (event) => { if (row.open) event.preventDefault(); });
-    title.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); title.blur(); } });
+    title.addEventListener("click", (event) => {
+      if (row.open) event.preventDefault();
+    });
+    title.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        title.blur();
+      }
+    });
     title.addEventListener("blur", () => {
       const value = title.textContent.trim();
       if (value && value !== task.text) updateTask(task.id, { text: value });
@@ -142,7 +205,8 @@ function drawTasks() {
     check.setAttribute("role", "checkbox");
     check.setAttribute("aria-label", "Выполнено — " + task.text);
     check.setAttribute("aria-checked", String(task.completed));
-    check.innerHTML = '<svg aria-hidden="true" viewBox="0 0 12 12"><path d="M10 3L4.5 8.5L2 6"/></svg>';
+    check.innerHTML =
+      '<svg aria-hidden="true" viewBox="0 0 12 12"><path d="M10 3L4.5 8.5L2 6"/></svg>';
     check.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -167,28 +231,50 @@ function drawTasks() {
     const dateButton = document.createElement("button");
     dateButton.type = "button";
     dateButton.dataset.taskEdit = "date";
-    dateButton.textContent = (task.date ? task.date.split("-").reverse().join(".") : "Дата") +
-      (task.time ? " " + task.time + (task.timeEnd ? "–" + task.timeEnd : "") : "");
+    dateButton.textContent =
+      (task.date ? task.date.split("-").reverse().join(".") : "Дата") +
+      (task.time
+        ? " " + task.time + (task.timeEnd ? "–" + task.timeEnd : "")
+        : "");
     const projectButton = document.createElement("button");
     projectButton.type = "button";
     projectButton.dataset.taskEdit = "project";
-    projectButton.textContent = task.project || "Входящие";
-    for (const [button, field] of [[dateButton, "date"], [projectButton, "project"]]) {
-      button.onclick = () => document.dispatchEvent(new CustomEvent("task-edit-menu", {
-        detail: {
-          field, value: task[field] || "", time: task.time, timeEnd: task.timeEnd,
-          apply(value, time, timeEnd) {
-            updateTask(task.id, field === "date" ? { date: value, time: time || "", timeEnd: timeEnd || "" } : { project: value });
-          },
-        },
-      }));
+    const project = projects.find((p) => projectValue(p) === task.project);
+    projectButton.textContent = project?.name || task.project || "Входящие";
+    if (project) check.style.setProperty("--check-color", project.color);
+    for (const [button, field] of [
+      [dateButton, "date"],
+      [projectButton, "project"],
+    ]) {
+      button.onclick = () =>
+        document.dispatchEvent(
+          new CustomEvent("task-edit-menu", {
+            detail: {
+              field,
+              value: task[field] || "",
+              time: task.time,
+              timeEnd: task.timeEnd,
+              apply(value, time, timeEnd) {
+                updateTask(
+                  task.id,
+                  field === "date"
+                    ? { date: value, time: time || "", timeEnd: timeEnd || "" }
+                    : { project: value },
+                );
+              },
+            },
+          }),
+        );
     }
     meta.append(dateButton, document.createTextNode(" · "), projectButton);
     detail.append(description, meta);
     row.append(summary, detail);
-    const block = home && Array.from(home.querySelectorAll("section")).find(
-      (section) => section.querySelector("h2")?.textContent.trim() === task.homeBlock,
-    );
+    const block =
+      home &&
+      Array.from(home.querySelectorAll("section")).find(
+        (section) =>
+          section.querySelector("h2")?.textContent.trim() === task.homeBlock,
+      );
     if (block) row.dataset.homeBlockAdded = "";
     (block || list).append(row);
   }
@@ -198,18 +284,22 @@ function drawTasks() {
 
 function updateTask(id, changes) {
   const previous = pendingTaskUpdates.get(id) || Promise.resolve();
-  const next = previous.catch(() => {}).then(async () => {
-    const task = planTasks.find((item) => item.id === id);
-    if (!task) return;
-    try {
-      await persist(id, task.version, { ...editable(task), ...changes });
-    } catch (error) {
-      failure(error);
-      if (error.status === 409) await loadTasks();
-    }
-  });
+  const next = previous
+    .catch(() => {})
+    .then(async () => {
+      const task = planTasks.find((item) => item.id === id);
+      if (!task) return;
+      try {
+        await persist(id, task.version, { ...editable(task), ...changes });
+      } catch (error) {
+        failure(error);
+        if (error.status === 409) await loadTasks();
+      }
+    });
   pendingTaskUpdates.set(id, next);
-  next.finally(() => { if (pendingTaskUpdates.get(id) === next) pendingTaskUpdates.delete(id); });
+  next.finally(() => {
+    if (pendingTaskUpdates.get(id) === next) pendingTaskUpdates.delete(id);
+  });
 }
 
 let draftId;
@@ -239,9 +329,8 @@ composer.addEventListener("submit", async (event) => {
     await persist(draftId, 0, values);
     draftId = null;
     composer.reset();
-    if (document.querySelector(".project-filter"))
-      fields.project.value =
-        selectedProject() === "Входящие" ? "" : selectedProject();
+    if (projectPage && selectedProject())
+      fields.project.value = projectValue(selectedProject());
     delete composer.dataset.homeBlock;
     fields.task.dispatchEvent(new Event("input", { bubbles: true }));
   } catch (error) {
@@ -262,16 +351,17 @@ document.addEventListener("click", (event) => {
       .textContent.trim();
     composer.elements.task.focus({ preventScroll: true });
   }
-  if (event.target.closest("[data-project-heading-toggle]")) {
+  if (
+    selectedProject() &&
+    event.target.closest("[data-project-heading-toggle]")
+  ) {
     document.dispatchEvent(
       new CustomEvent("task-edit-menu", {
         detail: {
           field: "project",
-          value: selectedProject() === "Входящие" ? "" : selectedProject(),
+          value: projectValue(selectedProject()),
           apply(value) {
-            Array.from(document.querySelectorAll(".project-filter"))
-              .find((item) => item.dataset.project === (value || "Входящие"))
-              ?.click();
+            selectProject(projects.find((p) => projectValue(p) === value).id);
           },
         },
       }),
@@ -289,3 +379,51 @@ document.addEventListener("DOMContentLoaded", loadTasks, { once: true });
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) loadTasks();
 });
+
+// A tap on the backdrop after typing should only dismiss the keyboard.
+(() => {
+  const panels =
+    ".habit-view-overlay,.habit-add-panel,.project-add-panel,.home-block-overlay,.composer-popover";
+  const dirty = new WeakSet();
+  let protectedPanel;
+  document.addEventListener(
+    "input",
+    (event) => {
+      if (
+        event.target.closest(panels) &&
+        event.target.matches(
+          "textarea, input:not([type=checkbox]), [contenteditable]",
+        )
+      )
+        dirty.add(event.target);
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      protectedPanel = null;
+      const field = document.activeElement;
+      const panel = field?.closest(panels);
+      if (!panel || field.contains(event.target) || !dirty.has(field)) return;
+      dirty.delete(field);
+      if (event.target === panel) {
+        protectedPanel = panel;
+        event.preventDefault();
+      }
+      field.blur();
+    },
+    true,
+  );
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.target === protectedPanel) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+      }
+      protectedPanel = null;
+    },
+    true,
+  );
+})();

@@ -52,6 +52,59 @@ class TaskAPI(unittest.TestCase):
             self.assertEqual(reopened.get("/api/tasks", headers=signed(self.owner_id)).json(), [completed])
         self.assertIsNone(self.save(task, 3).json()["completedAt"])
 
+    def test_project_lifecycle(self):
+        headers = signed(self.owner_id)
+
+        def read():
+            return self.client.get("/api/projects", headers=headers).json()
+
+        def change(method, path, version, **kwargs):
+            return self.client.request(method, "/api/projects" + path,
+                                       headers={**headers, "X-Project-Version": str(version)}, **kwargs)
+
+        self.assertEqual(self.client.get("/api/projects").status_code, 401)
+        self.assertEqual(read()["version"], 0)
+        project = {"name": "Планы", "color": "#738fba", "excludeStats": True, "description": "На год"}
+        result = change("POST", "", 0, json=project).json()
+        item = result["projects"][-1]
+        self.assertEqual(item, {**project, "id": item["id"]})
+        path = "/" + item["id"]
+        self.assertEqual(change("POST", "", 1, json={**project, "name": " планы "}).status_code, 409)
+        self.assertEqual(change("PUT", path, 0, json=project).status_code, 409)
+        self.assertEqual(change("DELETE", "/inbox", 1).status_code, 422)
+        task = {"text": "Покупки", "project": "Планы", "completed": True}
+        self.assertEqual(self.save(task, 0, self.owner_id + 1).status_code, 409)
+        before = self.save(task, 0).json()
+        self.assertEqual(change("PUT", path, 1, json={**project, "name": "Год"}).status_code, 200)
+        updated, = read()["tasks"]
+        self.assertEqual(updated, {**before, "project": "Год", "version": 2})
+        self.assertEqual(self.save(task, 1).status_code, 409)
+        self.assertEqual(change("DELETE", path, 2).status_code, 200)
+        self.assertEqual(read()["tasks"], [{**before, "project": "", "version": 3}])
+        self.assertNotIn("Год", [p["name"] for p in read()["projects"]])
+
+    def test_projects_concurrency_and_existing_tasks(self):
+        headers = signed(self.owner_id)
+        self.assertEqual(self.save({"text": "Задача", "project": "Дизайн"}, 0).status_code, 200)
+        url = "/api/projects/design"
+        project = {"name": "Работа", "color": "#738fba"}
+        for values in [{"name": " "}, {"color": "red"}, {"excludeStats": "true"}]:
+            response = self.client.put(url, headers={**headers, "X-Project-Version": "0"},
+                                       json={**project, **values})
+            self.assertEqual(response.status_code, 422)
+        from concurrent.futures import ThreadPoolExecutor
+
+        def rename(name):
+            return self.client.put(url, headers={**headers, "X-Project-Version": "0"},
+                                   json={**project, "name": name}).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(rename, ["Работа", "Дом"])), [200, 409])
+        snapshot = self.client.get("/api/projects", headers=headers).json()
+        self.assertEqual(snapshot["version"], 1)
+        self.assertEqual(snapshot["tasks"][0]["project"], snapshot["projects"][1]["name"])
+        self.assertIn(snapshot["projects"][1]["name"], ["Работа", "Дом"])
+
     def test_readiness_and_entrypoints(self):
         self.assertEqual(self.client.get("/health/ready").json(), {"status": "ready"})
         for path in ["/", "/calendar.html", "/projects.html", "/habits.html", "/app.js"]:

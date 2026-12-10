@@ -5,6 +5,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from backend.catalog import lock_catalog
 from .schema import Task
 
 metadata = sa.MetaData()
@@ -50,6 +51,10 @@ def save_task(engine, owner, task_id, version, task):
     with engine.begin() as conn:
         if conn.dialect.name == "sqlite":
             conn.exec_driver_sql("BEGIN IMMEDIATE")
+        if task.project:
+            projects = lock_catalog(conn, owner)["projects"]
+            if not any(p["id"] != "inbox" and p["name"] == task.project for p in projects):
+                raise VersionConflict
         if version == 0:
             insert = pg_insert if conn.dialect.name == "postgresql" else sqlite_insert
             statement = insert(tasks).values(owner=owner, id=task_id, version=1, completed_at=now, **values)

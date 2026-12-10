@@ -170,7 +170,7 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 .habit-stepper{border-radius:9px}.habit-stepper button{width:29px;height:30px;font-size:17px}.habit-add-panel .habit-stepper input{width:23px;height:30px;padding:0}
 .habit-add-actions{margin-top:20px}.habit-add-content h2{margin-bottom:16px}
 </style><style>.habit-add-panel #habit-new-name{margin:0}.habit-add-content .habit-weekly-row:not([hidden]){margin-top:18px}.habit-optional{font-weight:500;color:#9aa19b;margin-left:4px}</style><style>.habit-add-panel #habit-new-name{padding:0;height:32px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:14px}.habit-add-panel #habit-new-name:focus{border:0;box-shadow:none}.habit-add-panel #habit-new-name::placeholder{color:#8f9690}</style><style>.habit-add-panel #habit-new-description{display:block;width:100%;height:32px;margin:2px 0 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:14px}.habit-add-panel #habit-new-description:focus{border:0;box-shadow:none}.habit-add-panel #habit-new-description::placeholder{color:#8f9690}</style><style>.habit-add-panel #habit-new-description{box-sizing:border-box;min-height:32px;height:32px;max-height:120px;resize:none;overflow-y:hidden;line-height:20px;padding:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:Manrope,system-ui,sans-serif}</style><style>.habit-card-description{margin:0;color:#777e79;font:400 12px/18px Manrope,system-ui,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-height:36px}</style><style>
-</style><style>.task-composer{z-index:42!important}.task-composer:has(.composer-popover:not([hidden])){z-index:150!important}.home-block-create{z-index:42!important}</style><script src="https://telegram.org/js/telegram-web-app.js?65"></script><link href="/app.css" rel="stylesheet"/></head>
+</style><style>.task-composer{z-index:42!important}.task-composer:has(.composer-popover:not([hidden])){z-index:150!important}.home-block-create{z-index:42!important}</style><script src="https://telegram.org/js/telegram-web-app.js?65"></script><link href="/app.css" rel="stylesheet"/><link href="/panels.css" rel="stylesheet"/></head>
 <body>
 
 
@@ -196,11 +196,11 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 <span class="voice-status" hidden="" role="status"></span>
 <div class="composer-footer">
 <div class="composer-options">
-<button aria-expanded="false" class="composer-chip" data-composer-project-toggle="" type="button">Дизайн</button><select aria-hidden="true" hidden="" name="project" tabindex="-1"><option value="">Входящие</option><option>Дизайн</option><option>Разработка</option><option>Бренд</option><option>Маркетинг</option></select>
+<button aria-expanded="false" class="composer-chip" data-composer-project-toggle="" type="button">Входящие</button><select aria-hidden="true" hidden name="project" tabindex="-1"></select>
 <button aria-expanded="false" class="composer-chip" data-composer-date-toggle="" type="button">Дата</button><input name="date" type="hidden"/><input name="time" type="hidden"/><input name="timeEnd" type="hidden"/>
 </div>
 </div>
-<div class="composer-popover" data-composer-project-panel="" hidden=""><div aria-label="Выбор проекта" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-heading">Выберите проект</div><div aria-label="Проекты" class="composer-project-list" role="group"><button data-composer-project="" type="button">Входящие</button><button data-composer-project="Дизайн" type="button">Дизайн</button><button data-composer-project="Разработка" type="button">Разработка</button><button data-composer-project="Бренд" type="button">Бренд</button><button data-composer-project="Маркетинг" type="button">Маркетинг</button></div><div class="composer-panel-actions"><button data-composer-cancel="" type="button">Отменить</button><button data-composer-project-apply="" type="button">Применить</button></div></div></div>
+<div class="composer-popover" data-composer-project-panel="" hidden=""><div aria-label="Выбор проекта" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-heading">Выберите проект</div><div aria-label="Проекты" class="composer-project-list" role="group"></div><div class="composer-panel-actions"><button data-composer-cancel="" type="button">Отменить</button><button data-composer-project-apply="" type="button">Применить</button></div></div></div>
 <div class="composer-popover" data-composer-date-panel="" hidden=""><div aria-label="Выбор даты" aria-modal="true" class="composer-modal-card" role="dialog"><div class="composer-panel-month"><strong data-composer-month=""></strong><button aria-label="Предыдущий месяц" data-composer-step="-1" type="button">‹</button><button aria-label="Следующий месяц" data-composer-step="1" type="button">›</button></div><div class="composer-panel-subtitle">Выберите дату задачи</div><div aria-hidden="true" class="composer-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div><div class="composer-date-grid" data-composer-days=""></div><div class="composer-time-label"><span>Время</span><label>с <input aria-describedby="composer-time-error" aria-label="Время начала" autocomplete="off" data-composer-time="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label><label>до <input aria-describedby="composer-time-error" aria-label="Время окончания" autocomplete="off" data-composer-time-end="" inputmode="numeric" maxlength="5" placeholder="чч:мм" type="text"/></label></div><div class="composer-time-error" hidden="" id="composer-time-error" role="status"></div><div class="composer-panel-actions"><button data-composer-clear="" type="button">Без даты</button><button data-composer-cancel="" type="button">Отменить</button><button data-composer-apply="" type="button">Применить</button></div></div></div>
 </form>
 <nav aria-label="Основное меню" class="od-nav"><a href="/projects.html"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M3 5.5A2 2 0 0 1 5 3.5h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Проекты</span></a><a href="/home.html"><svg aria-hidden="true" viewbox="0 0 20 20"><path d="M3 8.5 10 3l7 5.5V17h-5v-5H8v5H3z"></path></svg><span>Главная</span></a><a href="/calendar.html"><svg aria-hidden="true" viewbox="0 0 20 20"><rect height="12.5" rx="2" width="14" x="3" y="4.5"></rect><path d="M6.5 2.5v4M13.5 2.5v4M3 8.5h14"></path></svg><span>Календарь</span></a><a aria-current="page" href="/habits.html"><svg aria-hidden="true" viewbox="0 0 20 20"><circle cx="10" cy="10" r="7"></circle><path d="m6.8 10 2.1 2.2 4.3-4.5"></path></svg><span>Привычки</span></a></nav>
@@ -215,6 +215,71 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 
 
 
+<div class="habit-view-overlay" hidden>
+<form aria-labelledby="habit-view-title" aria-modal="true" class="habit-view-card" role="dialog">
+ <div class="habit-view-head">
+  <h2 aria-label="Название привычки" data-habit-text="name" id="habit-view-title" tabindex="0">
+  </h2>
+  <button aria-label="Редактировать привычку" class="habit-view-edit" type="button">
+   <svg aria-hidden="true" viewbox="0 0 20 20">
+    <path d="M3.5 16.5l3.2-.7L16 6.5 13.5 4 4.2 13.3l-.7 3.2zM12.5 5l2.5 2.5">
+    </path>
+   </svg>
+  </button>
+ </div>
+ <div data-habit-view-info="">
+  <div class="habit-view-text-row">
+   <p aria-label="Описание привычки" class="habit-view-description" data-habit-text="description" data-view-description="" tabindex="0">
+   </p>
+   <button aria-label="Редактировать описание" class="habit-field-edit" data-field-edit="description" type="button">
+    <svg aria-hidden="true" viewbox="0 0 20 20">
+     <path d="M3.5 16.5l3.2-.7L16 6.5 13.5 4 4.2 13.3l-.7 3.2zM12.5 5l2.5 2.5">
+     </path>
+    </svg>
+   </button>
+  </div>
+  <div class="habit-view-week">
+   <label for="view-weekly">
+    Количество раз в неделю
+   </label>
+   <div class="habit-stepper">
+    <button aria-label="Уменьшить количество" data-view-step="-1" type="button">
+     −
+    </button>
+    <input id="view-weekly" max="7" min="1" name="weeklyCount" required="" type="number"/>
+    <button aria-label="Увеличить количество" data-view-step="1" type="button">
+     +
+    </button>
+   </div>
+  </div>
+  <label class="habit-view-field" for="view-goal">
+   Цель за одно выполнение
+   <span class="habit-optional">
+    необязательно
+   </span>
+  </label>
+  <div class="habit-view-goal">
+   <input aria-label="Количество за одно выполнение" id="view-goal" min="0" name="goal" placeholder="20" step="any" type="number"/>
+   <input aria-label="Единица измерения" maxlength="40" name="unit" placeholder="Единица"/>
+  </div>
+  <label class="habit-view-check">
+   Считать подходы
+   <input name="countSets" type="checkbox"/>
+  </label>
+ </div>
+ <div class="habit-view-actions">
+  <button data-view-delete="" type="button">
+   Удалить
+  </button>
+  <button data-view-cancel="" type="button">
+   Отменить
+  </button>
+  <button hidden="" type="submit">
+   Сохранить
+  </button>
+ </div>
+</form>
+</div>
 <script src="/platform/telegram.js"></script><script src="/app.js"></script><script src="/composer.js"></script><script src="/habits.js"></script></body>
 </html>
 

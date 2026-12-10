@@ -15,6 +15,7 @@
     "textarea:not([readonly])",
     'input:not([readonly]):is(:not([type]), [type="text"], [type="number"], [type="search"], [type="tel"], [type="email"], [type="url"], [type="password"])',
     '[contenteditable="true"]',
+    '[contenteditable="plaintext-only"]',
   ].join(", ");
   let appHeight = window.innerHeight;
   let appWidth = window.innerWidth;
@@ -92,8 +93,11 @@
         409: "Задача уже изменена. Обновите список перед правкой.",
         422: "Проверьте название, дату и интервал времени.",
       };
+      let detail;
+      if (path.startsWith("/api/projects") && response.status === 409)
+        detail = (await response.json()).detail;
       const error = new Error(
-        messages[response.status] || "Не удалось выполнить запрос.",
+        detail || messages[response.status] || "Не удалось выполнить запрос.",
       );
       error.status = response.status;
       throw error;
@@ -103,6 +107,10 @@
 
   if (launchData && telegram?.isVersionAtLeast("6.1")) {
     const panelActions = [
+      [".project-color-picker[open]", "summary"],
+      ["[data-project-form]:not([hidden])", "[data-project-cancel]"],
+      ["[data-project-settings-panel]:not([hidden])", "[data-settings-close]"],
+      [".habit-view-overlay:not([hidden])", "[data-view-cancel]"],
       ["dialog[open]", null],
       [
         "[data-composer-date-panel]:not([hidden]), [data-composer-project-panel]:not([hidden])",

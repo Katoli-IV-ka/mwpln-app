@@ -126,7 +126,8 @@
       return new Date(a[0], a[1] - 1, a[2]);
     }
     function sync() {
-      projectToggle.textContent = form.elements.project.value || "Входящие";
+      projectToggle.textContent =
+        form.elements.project.selectedOptions[0]?.textContent || "Входящие";
       dateToggle.textContent =
         (form.elements.date.value
           ? fromIso(form.elements.date.value)
@@ -140,6 +141,23 @@
               ? "–" + form.elements.timeEnd.value
               : "")
           : "");
+    }
+    function showProjectList(value) {
+      projectDraft = value;
+      const counts = projectCounts();
+      const list = projectPanel.querySelector(".composer-project-list");
+      list.replaceChildren(
+        ...projects.map((project) => {
+          const key = projectValue(project);
+          const button = projectRow(project, counts.get(key) || 0);
+          button.dataset.composerProject = key;
+          button.setAttribute("aria-pressed", String(key === value));
+          return button;
+        }),
+      );
+      projectPanel.hidden = false;
+      projectToggle.setAttribute("aria-expanded", "true");
+      list.querySelector("[aria-pressed=true]")?.focus();
     }
     function close() {
       projectPanel.hidden = datePanel.hidden = true;
@@ -203,20 +221,7 @@
         close();
         if (show) {
           sync();
-          projectDraft = form.elements.project.value;
-          projectPanel
-            .querySelectorAll("[data-composer-project]")
-            .forEach(function (b) {
-              b.setAttribute(
-                "aria-pressed",
-                String(
-                  b.dataset.composerProject === form.elements.project.value,
-                ),
-              );
-            });
-          projectPanel.hidden = false;
-          projectToggle.setAttribute("aria-expanded", "true");
-          projectPanel.querySelector("[aria-pressed=true]").focus();
+          showProjectList(form.elements.project.value);
         }
         return;
       }
@@ -302,12 +307,20 @@
           (time && !valid.test(time)) ||
           (timeEnd && !valid.test(timeEnd)) ||
           (timeEnd && !time) ||
-          (time && timeEnd && valid.test(time) && valid.test(timeEnd) && timeEnd <= time)
+          (time &&
+            timeEnd &&
+            valid.test(time) &&
+            valid.test(timeEnd) &&
+            timeEnd <= time)
         ) {
           error.textContent =
             timeEnd && !time
               ? "Сначала укажите время начала"
-              : time && timeEnd && valid.test(time) && valid.test(timeEnd) && timeEnd <= time
+              : time &&
+                  timeEnd &&
+                  valid.test(time) &&
+                  valid.test(timeEnd) &&
+                  timeEnd <= time
                 ? "Время окончания должно быть позже начала"
                 : "Введите время в формате чч:мм от 00:00 до 23:59";
           error.hidden = false;
@@ -362,19 +375,7 @@
       close();
       editTarget = request;
       if (request.field === "project") {
-        projectDraft = request.value;
-        projectPanel
-          .querySelectorAll("[data-composer-project]")
-          .forEach(function (button) {
-            button.setAttribute(
-              "aria-pressed",
-              String(button.dataset.composerProject === projectDraft),
-            );
-          });
-        projectPanel.hidden = false;
-        projectToggle.setAttribute("aria-expanded", "true");
-        var active = projectPanel.querySelector("[aria-pressed=true]");
-        if (active) active.focus();
+        showProjectList(request.value);
       } else {
         draft = request.value || "";
         datePanel.querySelector("[data-composer-time]").value =
@@ -390,6 +391,7 @@
         datePanel.querySelector("[data-composer-step]").focus();
       }
     });
+    document.addEventListener("projects-loaded", sync);
     document.addEventListener("project-selection-change", sync);
     form.addEventListener("reset", function () {
       setTimeout(sync, 0);

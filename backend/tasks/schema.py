@@ -1,9 +1,7 @@
 from datetime import date
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PROJECTS = Literal["", "Дизайн", "Разработка", "Бренд", "Маркетинг"]
 CLOCK = r"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"
 
 
@@ -12,7 +10,7 @@ class Task(BaseModel):
 
     text: str = Field(min_length=1, max_length=1000)
     description: str = Field(default="", max_length=8000)
-    project: PROJECTS = ""
+    project: str = Field(default="", max_length=60)
     date: str = Field(default="", pattern=r"^$|^\d{4}-\d{2}-\d{2}$")
     time: str = Field(default="", pattern=CLOCK)
     timeEnd: str = Field(default="", pattern=CLOCK)
