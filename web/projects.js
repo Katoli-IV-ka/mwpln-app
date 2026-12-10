@@ -431,6 +431,12 @@
     }
   }
   function close() {
+    start = savedStart;
+    end = savedEnd;
+    choosingEnd = false;
+    editBoundary = null;
+    month = new Date(date(start).getFullYear(), date(start).getMonth(), 1);
+    el("[data-period-error]").textContent = "";
     var panel = el("[data-period-panel]"),
       toggle = el("[data-period-toggle]");
     if (panel) panel.hidden = true;
@@ -441,11 +447,13 @@
       toggle = t.closest("[data-period-toggle]");
     if (toggle) {
       var panel = el("[data-period-panel]");
-      panel.hidden = !panel.hidden;
-      toggle.setAttribute("aria-expanded", String(!panel.hidden));
       if (!panel.hidden) {
+        close();
+      } else {
         savedStart = start;
         savedEnd = end;
+        panel.hidden = false;
+        toggle.setAttribute("aria-expanded", "true");
         render();
       }
       return;
@@ -517,6 +525,8 @@
       }
       el("[data-period-error]").textContent = "";
       el("[data-period-toggle]").textContent = display();
+      savedStart = start;
+      savedEnd = end;
       document.dispatchEvent(
         new CustomEvent("period-change", {
           detail: { start: start, end: end },

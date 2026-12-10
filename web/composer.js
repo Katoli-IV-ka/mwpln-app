@@ -301,12 +301,15 @@
         if (
           (time && !valid.test(time)) ||
           (timeEnd && !valid.test(timeEnd)) ||
-          (timeEnd && !time)
+          (timeEnd && !time) ||
+          (time && timeEnd && valid.test(time) && valid.test(timeEnd) && timeEnd <= time)
         ) {
           error.textContent =
             timeEnd && !time
               ? "Сначала укажите время начала"
-              : "Введите время в формате чч:мм от 00:00 до 23:59";
+              : time && timeEnd && valid.test(time) && valid.test(timeEnd) && timeEnd <= time
+                ? "Время окончания должно быть позже начала"
+                : "Введите время в формате чч:мм от 00:00 до 23:59";
           error.hidden = false;
           ((!time && timeEnd) || (time && !valid.test(time))
             ? startField
@@ -341,7 +344,7 @@
       if (
         !path.includes(form) &&
         !form.contains(e.target) &&
-        !e.target.closest("[data-task-edit]")
+        !e.target.closest("[data-task-edit], [data-project-heading-toggle]")
       )
         close();
     });

@@ -158,6 +158,7 @@
       window.planLocal.setItem(key, JSON.stringify(names));
     } catch (err) {}
     render();
+    document.dispatchEvent(new CustomEvent("home-date-change"));
     form.reset();
     form.closest("[data-home-block-overlay]").hidden = true;
     document.querySelector("[data-create-block]").focus();

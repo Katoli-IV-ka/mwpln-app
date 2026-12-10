@@ -32,6 +32,8 @@ function status(message, retry) {
 }
 
 let generation = 0;
+const openTasks = new Set();
+const pendingTaskUpdates = new Map();
 async function loadTasks() {
   const current = ++generation;
   try {
@@ -105,44 +107,88 @@ function drawTasks() {
     return (task.project || "Входящие") === selectedProject();
   });
   for (const task of tasks) {
-    const row = document.createElement("div");
-    row.className = "live-task";
+    const row = document.createElement("details");
+    row.className = "task-disclosure live-task";
     row.dataset.completed = String(task.completed);
+    row.open = openTasks.has(task.id);
+    row.addEventListener("toggle", () => {
+      if (row.open) openTasks.add(task.id);
+      else openTasks.delete(task.id);
+      title.contentEditable = row.open ? "true" : "false";
+      if (row.open) title.setAttribute("aria-label", "Название задачи");
+      else title.removeAttribute("aria-label");
+    });
+    const summary = document.createElement("summary");
+    const indicator = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    indicator.setAttribute("viewBox", "0 0 16 8");
+    indicator.setAttribute("aria-hidden", "true");
+    indicator.classList.add("task-chevron");
+    indicator.innerHTML = '<path class="indicator-closed" d="M1 4H15"/><path class="indicator-open" d="M1.5 1.5L8 6.5L14.5 1.5"/>';
+    const title = document.createElement("span");
+    title.className = "task-title";
+    title.textContent = task.text;
+    title.contentEditable = row.open ? "true" : "false";
+    if (row.open) title.setAttribute("aria-label", "Название задачи");
+    title.addEventListener("click", (event) => { if (row.open) event.preventDefault(); });
+    title.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); title.blur(); } });
+    title.addEventListener("blur", () => {
+      const value = title.textContent.trim();
+      if (value && value !== task.text) updateTask(task.id, { text: value });
+      else title.textContent = task.text;
+    });
     const check = document.createElement("button");
     check.type = "button";
-    check.className = "live-check";
+    check.className = "task-check";
     check.setAttribute("role", "checkbox");
     check.setAttribute("aria-label", "Выполнено — " + task.text);
     check.setAttribute("aria-checked", String(task.completed));
-    check.textContent = task.completed ? "✓" : "";
-    check.onclick = async () => {
-      check.disabled = true;
-      try {
-        await persist(task.id, task.version, {
-          ...editable(task),
-          completed: !task.completed,
-        });
-      } catch (error) {
-        check.disabled = false;
-        failure(error);
-      }
+    check.innerHTML = '<svg aria-hidden="true" viewBox="0 0 12 12"><path d="M10 3L4.5 8.5L2 6"/></svg>';
+    check.onclick = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      updateTask(task.id, { completed: !task.completed });
     };
-    const open = document.createElement("button");
-    open.className = "live-open";
-    open.textContent = task.text;
-    const meta = document.createElement("small");
-    meta.textContent = [task.time, task.project || "Входящие"]
-      .filter(Boolean)
-      .join(" · ");
-    open.append(meta);
-    open.onclick = () => editTask(task);
-    row.append(check, open);
-    const block =
-      home &&
-      Array.from(home.querySelectorAll("section")).find(
-        (section) =>
-          section.querySelector("h2")?.textContent.trim() === task.homeBlock,
-      );
+    summary.append(indicator, title, check);
+    const detail = document.createElement("div");
+    detail.className = "task-details";
+    const description = document.createElement("textarea");
+    description.className = "task-description-control";
+    description.placeholder = "Описание не добавлено";
+    description.setAttribute("aria-label", "Описание задачи");
+    description.rows = 2;
+    description.maxLength = 8000;
+    description.value = task.description || "";
+    description.addEventListener("change", () => {
+      if (description.value.trim() !== task.description)
+        updateTask(task.id, { description: description.value.trim() });
+    });
+    const meta = document.createElement("div");
+    meta.className = "task-details-meta";
+    const dateButton = document.createElement("button");
+    dateButton.type = "button";
+    dateButton.dataset.taskEdit = "date";
+    dateButton.textContent = (task.date ? task.date.split("-").reverse().join(".") : "Дата") +
+      (task.time ? " " + task.time + (task.timeEnd ? "–" + task.timeEnd : "") : "");
+    const projectButton = document.createElement("button");
+    projectButton.type = "button";
+    projectButton.dataset.taskEdit = "project";
+    projectButton.textContent = task.project || "Входящие";
+    for (const [button, field] of [[dateButton, "date"], [projectButton, "project"]]) {
+      button.onclick = () => document.dispatchEvent(new CustomEvent("task-edit-menu", {
+        detail: {
+          field, value: task[field] || "", time: task.time, timeEnd: task.timeEnd,
+          apply(value, time, timeEnd) {
+            updateTask(task.id, field === "date" ? { date: value, time: time || "", timeEnd: timeEnd || "" } : { project: value });
+          },
+        },
+      }));
+    }
+    meta.append(dateButton, document.createTextNode(" · "), projectButton);
+    detail.append(description, meta);
+    row.append(summary, detail);
+    const block = home && Array.from(home.querySelectorAll("section")).find(
+      (section) => section.querySelector("h2")?.textContent.trim() === task.homeBlock,
+    );
     if (block) row.dataset.homeBlockAdded = "";
     (block || list).append(row);
   }
@@ -150,54 +196,20 @@ function drawTasks() {
   if (empty) empty.hidden = tasks.length > 0;
 }
 
-function editTask(task) {
-  const dialog = document.createElement("dialog");
-  dialog.className = "live-editor";
-  dialog.innerHTML = `<form><h2>Задача</h2>
-    <label>Название<input name="text" required maxlength="1000"></label>
-    <label>Описание<textarea name="description" rows="3" maxlength="8000"></textarea></label>
-    <label>Проект<select name="project"></select></label>
-    <label>Дата<input name="date" type="date"></label>
-    <div class="clock-row"><label>С<input name="time" type="time"></label>
-    <label>До<input name="timeEnd" type="time"></label></div>
-    <p role="status"></p><footer><button type="button">Отменить</button>
-    <button type="submit">Сохранить</button></footer></form>`;
-  const form = dialog.querySelector("form");
-  form.elements.project.replaceChildren(
-    ...Array.from(composer.elements.project.options, (opt) =>
-      opt.cloneNode(true),
-    ),
-  );
-  for (const field of [
-    "text",
-    "description",
-    "project",
-    "date",
-    "time",
-    "timeEnd",
-  ])
-    form.elements[field].value = task[field];
-  const submit = form.querySelector("[type=submit]");
-  form.querySelector("[type=button]").onclick = () => dialog.close();
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    submit.disabled = true;
+function updateTask(id, changes) {
+  const previous = pendingTaskUpdates.get(id) || Promise.resolve();
+  const next = previous.catch(() => {}).then(async () => {
+    const task = planTasks.find((item) => item.id === id);
+    if (!task) return;
     try {
-      await persist(task.id, task.version, {
-        ...editable(task),
-        ...Object.fromEntries(new FormData(form)),
-      });
-      dialog.close();
+      await persist(id, task.version, { ...editable(task), ...changes });
     } catch (error) {
-      form.querySelector("[role=status]").textContent = error.message;
-      submit.disabled = false;
+      failure(error);
       if (error.status === 409) await loadTasks();
     }
-  };
-  document.body.append(dialog);
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  dialog.showModal();
+  });
+  pendingTaskUpdates.set(id, next);
+  next.finally(() => { if (pendingTaskUpdates.get(id) === next) pendingTaskUpdates.delete(id); });
 }
 
 let draftId;

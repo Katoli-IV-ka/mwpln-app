@@ -6,7 +6,7 @@
   } catch (e) {}
   function setup() {
     document.querySelectorAll(".habit-check").forEach(function (box, index) {
-      var id = String(index);
+      var id = box.dataset.checkId || String(index);
       box.dataset.checkId = id;
       if (Object.prototype.hasOwnProperty.call(states, id))
         box.setAttribute("aria-checked", String(states[id]));
@@ -221,8 +221,7 @@
         " из " +
         rows.length +
         " · Частично: " +
-        partial +
-        " · пример";
+        partial;
       tip.replaceChildren(heading, detail, totals);
       tip.hidden = false;
       var bounds = chart.getBoundingClientRect(),

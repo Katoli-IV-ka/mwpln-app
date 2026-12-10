@@ -310,3 +310,36 @@ body {
 [hidden] {
   display: none !important;
 }
+
+/* The saved tasks use the same expandable rows as the design. */
+.live-task.task-disclosure {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.live-task .task-title { overflow-wrap: anywhere; }
+.live-task .task-details { padding: 0 12px 10px 36px; }
+.live-task .task-title-input,
+.live-task .task-description-control {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #55595f;
+  font: 400 12px/18px Manrope, system-ui, sans-serif;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.live-task .task-title-input {
+  margin-bottom: 6px;
+  color: #141414;
+  font-weight: 600;
+}
+.live-task .task-description-control { min-height: 36px; }
+.live-task .task-details-meta { margin-top: 6px; font: 600 12px/18px Manrope, system-ui, sans-serif; color: #55595f; }
+.live-task .task-details-meta button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; }
+.live-task :is(input, textarea, button):focus-visible { outline: 2px solid #718a72; outline-offset: 3px; }
