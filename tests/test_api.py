@@ -105,6 +105,38 @@ class TaskAPI(unittest.TestCase):
         self.assertEqual(snapshot["tasks"][0]["project"], snapshot["projects"][1]["name"])
         self.assertIn(snapshot["projects"][1]["name"], ["Работа", "Дом"])
 
+    def test_habit_sync_and_legacy_import(self):
+        headers = signed(self.owner_id)
+        other = signed(self.owner_id + 1)
+        endpoint = "/api/habits"
+        url = endpoint + "/legacy-id"
+        day = "2026-12-11"
+        original = {"name": "Чтение", "weeklyCount": 5, "goal": "20", "unit": "страниц", "countSets": True}
+        batch = {"day": day, "items": [{**original, "id": "legacy-id", "completed": True}]}
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.assertEqual(self.client.post(endpoint + "/import", headers=headers, json=batch).status_code, 200)
+        row, = self.client.get(endpoint, headers=headers).json()
+        self.assertEqual(row["marks"], {day: True})
+        self.assertEqual(self.client.get(endpoint, headers=other).json(), [])
+        self.assertEqual(self.client.put(url + "/marks/" + day, headers=other,
+                                         json={"completed": False}).status_code, 404)
+
+        version = {**headers, "X-Habit-Version": "1"}
+        updated = self.client.put(url, headers=version, json={**original, "name": "Книги"}).json()
+        self.assertEqual(updated["version"], 2)
+        self.assertEqual(self.client.put(url, headers=version, json=original).status_code, 409)
+        self.assertEqual(self.client.put(url + "/marks/2026-12-12", headers=headers,
+                                         json={"completed": True}).status_code, 200)
+        self.assertEqual(self.client.put(url + "/marks/" + day, headers=headers,
+                                         json={"completed": False}).status_code, 200)
+        self.assertEqual(self.client.post(endpoint + "/import", headers=headers, json=batch).status_code, 200)
+        second_device, = self.client.get(endpoint, headers=signed(self.owner_id)).json()
+        self.assertEqual(second_device["name"], "Книги")
+        self.assertEqual(second_device["marks"], {"2026-12-12": True})
+        self.assertEqual(self.client.delete(url, headers={**headers, "X-Habit-Version": "2"}).status_code, 200)
+        self.assertEqual(self.client.post(endpoint + "/import", headers=headers, json=batch).status_code, 200)
+        self.assertEqual(self.client.get(endpoint, headers=headers).json(), [])
+
     def test_readiness_and_entrypoints(self):
         self.assertEqual(self.client.get("/health/ready").json(), {"status": "ready"})
         for path in ["/", "/calendar.html", "/projects.html", "/habits.html", "/app.js"]:

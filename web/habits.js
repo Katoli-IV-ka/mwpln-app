@@ -1,52 +1,4 @@
 (function () {
-  var key = "habit-checks:" + location.pathname,
-    states = {};
-  try {
-    states = JSON.parse(window.planLocal.getItem(key) || "{}") || {};
-  } catch (e) {}
-  function setup() {
-    document.querySelectorAll(".habit-check").forEach(function (box, index) {
-      var id = box.dataset.checkId || String(index);
-      box.dataset.checkId = id;
-      if (Object.prototype.hasOwnProperty.call(states, id))
-        box.setAttribute("aria-checked", String(states[id]));
-    });
-  }
-  document.addEventListener(
-    "click",
-    function (e) {
-      var box = e.target.closest(".habit-check");
-      if (!box) return;
-      e.preventDefault();
-      e.stopPropagation();
-      var value = box.getAttribute("aria-checked") !== "true";
-      box.setAttribute("aria-checked", String(value));
-      states[box.dataset.checkId] = value;
-      box.dispatchEvent(new Event("change"));
-      const label = box
-        .closest("article")
-        ?.querySelector("[data-habit-status]");
-      if (label)
-        label.textContent = value
-          ? "Сегодня: выполнено"
-          : "Сегодня: не отмечено";
-      try {
-        window.planLocal.setItem(key, JSON.stringify(states));
-      } catch (err) {}
-    },
-    true,
-  );
-  setup();
-  var obs = new MutationObserver(function () {
-    if (document.querySelector(".habit-check")) {
-      setup();
-      obs.disconnect();
-    }
-  });
-  obs.observe(document.documentElement, { childList: true, subtree: true });
-})();
-
-(function () {
   function init() {
     var row = document.querySelector("[data-heatmap-dates]");
     if (!row) return false;
@@ -316,14 +268,150 @@
 })();
 
 (function () {
-  var key = "custom-habits-v1",
-    items = [];
-  try {
-    items = JSON.parse(window.planLocal.getItem(key) || "[]");
-    if (!Array.isArray(items)) items = [];
-  } catch (e) {
-    items = [];
+  const legacyKey = "custom-habits-v1";
+  const importedKey = "habits-imported-v1";
+  let items = [];
+  let ready = false;
+  let reading = false;
+  let writing = false;
+  let revision = 0;
+  let renderedDay;
+  const heading = document.querySelector(".habits-header");
+  const notice = document.createElement("p");
+  notice.setAttribute("role", "status");
+  notice.hidden = true;
+  heading.append(notice);
+
+  function dayKey(offset = 0) {
+    const day = new Date();
+    day.setDate(day.getDate() + offset);
+    return planDate(day);
   }
+
+  function readLocal(key, fallback) {
+    try {
+      return JSON.parse(planLocal.getItem(key)) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function settings(item) {
+    const { name, description, weeklyCount, goal, unit, countSets } = item;
+    return { name, description, weeklyCount, goal, unit, countSets };
+  }
+
+  async function importLocal() {
+    if (readLocal(importedKey, false)) return;
+    const local = readLocal(legacyKey, []);
+    const marks = readLocal("habit-checks:/habits.html", {});
+    const batch = (Array.isArray(local) ? local : [])
+      .filter(
+        (item) => item?.name?.trim() && /^[a-zA-Z0-9_-]{1,64}$/.test(item.id),
+      )
+      .map((item) => ({
+        ...settings(item),
+        id: item.id,
+        completed: marks["custom-" + item.id] === true,
+      }));
+    const day = dayKey();
+    for (let i = 0; i < batch.length; i += 100) {
+      await planRequest("/api/habits/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ day, items: batch.slice(i, i + 100) }),
+      });
+    }
+    try {
+      planLocal.setItem(importedKey, "true");
+    } catch {
+      // Import is safe to retry when storage is unavailable.
+    }
+  }
+
+  function announce(message, retry) {
+    notice.hidden = !message;
+    notice.textContent = message;
+    if (retry) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Повторить";
+      button.onclick = loadHabits;
+      notice.append(" ", button);
+    }
+  }
+
+  async function loadHabits() {
+    if (reading || writing) return;
+    const requestedRevision = revision;
+    reading = true;
+    if (!ready) announce("Загружаем привычки…");
+    try {
+      await importLocal();
+      const next = await planRequest("/api/habits");
+      if (requestedRevision !== revision) return;
+      if (
+        JSON.stringify(items) !== JSON.stringify(next) ||
+        renderedDay !== dayKey()
+      ) {
+        items = next;
+        refresh();
+      }
+      ready = true;
+      announce("");
+    } catch (error) {
+      announce(error.message, true);
+    } finally {
+      reading = false;
+    }
+  }
+
+  async function mutate(path, options, { anchor, item, panel, remove } = {}) {
+    if (writing) return false;
+    writing = true;
+    revision++;
+    if (panel) panel.inert = true;
+    try {
+      await importLocal();
+      const result = await planRequest("/api/habits" + path, options);
+      if (remove) items = items.filter((habit) => habit.id !== item.id);
+      else {
+        items = [
+          ...items.filter((habit) => habit.id !== result.id),
+          result,
+        ].sort((a, b) => a.id.localeCompare(b.id));
+      }
+      if (anchor) anchor.parentNode.querySelector("[role=alert]")?.remove();
+      announce("");
+      refresh();
+      return true;
+    } catch (error) {
+      if (anchor) showError(anchor, error.message);
+      else announce(error.message, true);
+      if (error.status === 404 || error.status === 409)
+        setTimeout(loadHabits, 0);
+      return false;
+    } finally {
+      writing = false;
+      if (panel) panel.inert = false;
+    }
+  }
+
+  function saveHabit(item, panel, anchor) {
+    return mutate(
+      "/" + item.id,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Habit-Version": String(item.version || 0),
+        },
+        body: JSON.stringify(settings(item)),
+      },
+      { panel, anchor },
+    );
+  }
+
   function render(item) {
     var list = document.querySelector(".habit-list"),
       grid = document.querySelector(".heatmap-grid");
@@ -346,19 +434,33 @@
     var box = document.createElement("button");
     box.type = "button";
     box.className = "habit-check";
-    box.dataset.checkId = "custom-" + item.id;
+    const checked = !!item.marks[dayKey()];
     box.setAttribute("role", "checkbox");
-    box.setAttribute("aria-checked", "false");
+    box.setAttribute("aria-checked", String(checked));
     box.setAttribute("aria-label", "Отметить выполненным");
     box.innerHTML =
       '<svg aria-hidden="true" viewBox="0 0 12 12"><path d="M10 3L4.5 8.5L2 6"/></svg>';
-    try {
-      var checks = JSON.parse(
-        window.planLocal.getItem("habit-checks:" + location.pathname) || "{}",
-      );
-      if (Object.prototype.hasOwnProperty.call(checks, box.dataset.checkId))
-        box.setAttribute("aria-checked", String(checks[box.dataset.checkId]));
-    } catch (e) {}
+    box.onclick = async (event) => {
+      event.stopPropagation();
+      if (writing) return;
+      const day = dayKey();
+      box.disabled = true;
+      try {
+        if (
+          await mutate("/" + item.id + "/marks/" + day, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ completed: !item.marks[day] }),
+          })
+        ) {
+          list
+            .querySelector('[data-custom-habit="' + item.id + '"] .habit-check')
+            ?.focus({ preventScroll: true });
+        }
+      } finally {
+        box.disabled = false;
+      }
+    };
     var title = document.createElement("h3");
     title.style.margin = "0";
     title.textContent = item.name;
@@ -382,7 +484,7 @@
       "margin:0;font-size:14px;line-height:20px;font-weight:500;color:#141414";
     sub.textContent = item.goal
       ? [item.goal, item.unit].filter(Boolean).join(" ")
-      : item.frequency === "weekly"
+      : item.weeklyCount !== 7
         ? item.weeklyCount + " раз в неделю"
         : "Каждый день";
     var status = document.createElement("p");
@@ -423,7 +525,10 @@
       var cell = document.createElement("button");
       cell.type = "button";
       cell.className = "heatmap-cell";
-      cell.style.setProperty("--cell-color", "#f1f2ef");
+      cell.style.setProperty(
+        "--cell-color",
+        item.marks[dayKey(i - 41)] ? "#e9bc8e" : "#f1f2ef",
+      );
       cell.setAttribute("aria-pressed", "false");
       row.appendChild(cell);
     }
@@ -432,17 +537,6 @@
     label.textContent = item.name;
     label.setAttribute("aria-label", item.name);
     grid.append(row, label);
-    row.lastElementChild.style.setProperty(
-      "--cell-color",
-      box.getAttribute("aria-checked") === "true" ? "#e9bc8e" : "#f1f2ef",
-    );
-    box.addEventListener("change", () => {
-      row.lastElementChild.style.setProperty(
-        "--cell-color",
-        box.getAttribute("aria-checked") === "true" ? "#e9bc8e" : "#f1f2ef",
-      );
-      updateBars(grid);
-    });
     updateBars(grid);
   }
   function updateBars(grid) {
@@ -461,19 +555,11 @@
       );
     });
   }
-  function init() {
-    if (
-      !document.querySelector(".habit-list") ||
-      !document.querySelector(".heatmap-grid")
-    )
-      return;
-    items.forEach(render);
-  }
   document.addEventListener("click", function (e) {
     var toggle = e.target.closest("[data-habit-add]"),
       cancel = e.target.closest("[data-habit-cancel]"),
       form = document.querySelector("[data-habit-form]");
-    if (!form) return;
+    if (!form || writing) return;
     if (toggle) {
       form.hidden = !form.hidden;
       toggle.setAttribute("aria-expanded", String(!form.hidden));
@@ -483,6 +569,8 @@
       (!form.hidden && (e.target === form || !form.contains(e.target)))
     ) {
       form.reset();
+      delete form.dataset.draftId;
+      form.querySelector("[role=alert]")?.remove();
       form.elements.description.style.height = "";
       form.hidden = true;
       var b = document.querySelector("[data-habit-add]");
@@ -508,7 +596,7 @@
     field.style.height = Math.min(field.scrollHeight, 120) + "px";
     field.style.overflowY = field.scrollHeight > 120 ? "auto" : "hidden";
   });
-  document.addEventListener("submit", function (e) {
+  document.addEventListener("submit", async function (e) {
     var form = e.target;
     if (!form.matches("[data-habit-form]")) return;
     e.preventDefault();
@@ -517,25 +605,21 @@
       form.elements.name.focus();
       return;
     }
-    var item = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-      name: name,
+    form.dataset.draftId ||= Date.now().toString(36) + "-" + crypto.randomUUID();
+    const item = {
+      id: form.dataset.draftId,
+      name,
       description: form.elements.description.value.trim(),
-      frequency:
-        Number(form.elements.weeklyCount.value) === 7 ? "daily" : "weekly",
       weeklyCount: Number(form.elements.weeklyCount.value),
-      countQuantity: !!(
-        form.elements.goal.value.trim() ||
-        form.elements.unit.value.trim() ||
-        form.elements.countSets.checked
-      ),
       unit: form.elements.unit.value.trim(),
       countSets: form.elements.countSets.checked,
       goal: form.elements.goal.value.trim(),
     };
-    if (!commit([...items, item], form.querySelector(".habit-add-actions")))
+    if (
+      !(await saveHabit(item, form, form.querySelector(".habit-add-actions")))
+    )
       return;
-    render(item);
+    delete form.dataset.draftId;
     form.reset();
     form.elements.description.style.height = "";
     form.elements.description.style.overflowY = "";
@@ -559,7 +643,6 @@
       }
     }
   });
-  init();
   const overlay = document.querySelector(".habit-view-overlay");
   const view = overlay.querySelector("form");
   const title = view.querySelector("#habit-view-title");
@@ -579,20 +662,6 @@
     }
     error.textContent = text;
   }
-  function commit(next, anchor) {
-    try {
-      window.planLocal.setItem(key, JSON.stringify(next));
-      items = next;
-      anchor.parentNode.querySelector("[role=alert]")?.remove();
-      return true;
-    } catch {
-      showError(
-        anchor,
-        "Не удалось сохранить привычки. Проверьте свободное место.",
-      );
-      return false;
-    }
-  }
   function openView(item) {
     active = item;
     title.textContent = item.name;
@@ -608,6 +677,7 @@
     view.querySelector(".habit-view-edit").focus({ preventScroll: true });
   }
   function closeView() {
+    if (!active || writing) return;
     overlay.hidden = true;
     const card = Array.from(list.children).find(
       (el) => el.dataset.customHabit === active.id,
@@ -619,6 +689,7 @@
     active = null;
   }
   function refresh() {
+    renderedDay = dayKey();
     const scroll = list.scrollTop;
     list.replaceChildren();
     grid.replaceChildren();
@@ -629,7 +700,6 @@
         .querySelectorAll(".heatmap-bars span")
         .forEach((bar) => bar.style.setProperty("--bar-height", "0%"));
     list.scrollTop = scroll;
-    closeView();
   }
   list.addEventListener("click", (event) => {
     const card = event.target.closest("[data-custom-habit]");
@@ -695,19 +765,23 @@
   document.addEventListener("keydown", (event) => {
     if (!overlay.hidden && event.key === "Escape") closeView();
   });
-  view.querySelector("[data-view-delete]").onclick = () => {
-    if (!confirm("Удалить привычку «" + active.name + "»?")) return;
+  view.querySelector("[data-view-delete]").onclick = async () => {
+    if (writing || !confirm("Удалить привычку «" + active.name + "»?")) return;
     if (
-      commit(
-        items.filter((item) => item.id !== active.id),
-        actions,
+      await mutate(
+        "/" + active.id,
+        {
+          method: "DELETE",
+          headers: { "X-Habit-Version": String(active.version) },
+        },
+        { panel: view, anchor: actions, item: active, remove: true },
       )
     )
-      refresh();
+      closeView();
   };
-  view.onsubmit = (event) => {
+  view.onsubmit = async (event) => {
     event.preventDefault();
-    if (!active) return;
+    if (!active || writing) return;
     document.activeElement.blur();
     const name = title.textContent.trim();
     const details = description.textContent.trim();
@@ -730,18 +804,19 @@
       name,
       description: details,
       weeklyCount,
-      frequency: weeklyCount === 7 ? "daily" : "weekly",
       goal,
       unit,
       countSets,
-      countQuantity: !!(goal || unit || countSets),
     };
-    if (
-      commit(
-        items.map((item) => (item.id === active.id ? updated : item)),
-        actions,
-      )
-    )
-      refresh();
+    if (await saveHabit(updated, view, actions)) closeView();
   };
+  window.addEventListener("pageshow", loadHabits);
+  window.addEventListener("focus", loadHabits);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") loadHabits();
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible") loadHabits();
+  }, 20000);
+  loadHabits();
 })();

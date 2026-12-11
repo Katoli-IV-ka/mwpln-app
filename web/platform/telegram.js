@@ -94,8 +94,14 @@
         422: "Проверьте название, дату и интервал времени.",
       };
       let detail;
-      if (path.startsWith("/api/projects") && response.status === 409)
-        detail = (await response.json()).detail;
+      if (
+        (path.startsWith("/api/habits") &&
+          [404, 409].includes(response.status)) ||
+        (path.startsWith("/api/projects") && response.status === 409)
+      ) {
+        const payload = await response.json().catch(() => null);
+        if (typeof payload?.detail === "string") detail = payload.detail;
+      }
       const error = new Error(
         detail || messages[response.status] || "Не удалось выполнить запрос.",
       );
