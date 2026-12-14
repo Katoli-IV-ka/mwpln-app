@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
 from backend.auth import owner
 from . import repository
@@ -23,3 +23,13 @@ def save_task(request: Request, task_id: UUID, task: Task, user: Owner,
         return repository.save_task(request.app.state.engine, user, str(task_id), version, task)
     except repository.VersionConflict:
         raise HTTPException(409, "Задача изменилась. Откройте её ещё раз.") from None
+
+
+@router.delete("/{task_id}", status_code=204)
+def delete_task(request: Request, task_id: UUID, user: Owner,
+                version: Annotated[int, Header(ge=1, alias="X-Task-Version")]):
+    try:
+        repository.delete_task(request.app.state.engine, user, str(task_id), version)
+    except repository.VersionConflict:
+        raise HTTPException(409, "Задача изменилась. Обновите список перед удалением.") from None
+    return Response(status_code=204)

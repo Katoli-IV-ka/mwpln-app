@@ -164,11 +164,14 @@ body {
 [data-keyboard-open] .app-dock > :is(.od-nav, .home-block-create) {
   visibility: hidden;
 }
+[data-keyboard-open] .app-screen {
+  height: calc(var(--app-visible-top, 0px) + var(--app-visible-height));
+}
 [data-keyboard-open] .app-dock > .task-composer:focus-within:not(:has(.composer-popover:not([hidden]))) {
-  position: absolute;
+  position: fixed;
   left: var(--app-safe-left);
   right: var(--app-safe-right);
-  bottom: calc(var(--app-height) - var(--app-visible-top) - var(--app-visible-height) + 8px);
+  bottom: calc(var(--app-layout-height) - var(--app-visible-top) - var(--app-visible-height) + 8px);
   margin-right: 20px !important;
 }
 .app-screen :is(.composer-popover, .period-popover, .habit-add-panel, .home-block-overlay):not([hidden]) {
@@ -350,4 +353,55 @@ textarea,
 select,
 [contenteditable="true"] {
   font-size: 16px !important;
+}
+
+/* Keep the title stable when opening its inline editor. */
+.live-task.task-disclosure .task-title {
+  font-size: 14px !important;
+  line-height: 20px;
+}
+@media (max-width: 600px) {
+  .live-task.task-disclosure .task-title {
+    font-size: 16px !important;
+  }
+}
+.live-task[data-completed="true"] .task-title {
+  color: #a2a7a2 !important;
+  text-decoration: line-through;
+}
+.live-task.task-disclosure[data-completed="true"] summary .task-chevron {
+  stroke: #a2a7a2 !important;
+}
+.live-task .task-description-control[hidden],
+.live-task .task-details-meta button[hidden] {
+  display: none;
+}
+.live-task .task-details-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.live-task .task-details-meta .task-delete {
+  margin-left: auto;
+}
+[data-project-heading] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+[data-project-heading] .completed-tasks-toggle {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #777e79;
+  font: 400 12px/20px Manrope, system-ui, sans-serif;
+  cursor: pointer;
+}
+[data-project-heading] .completed-tasks-toggle[aria-pressed="true"] {
+  background: #e8eae6;
+  font-weight: 700;
 }

@@ -48,6 +48,9 @@
     root.toggleAttribute("data-keyboard-open", keyboardOpen);
     root.style.setProperty("--app-height", appHeight + "px");
     root.style.setProperty("--app-visible-height", visibleHeight + "px");
+    // Fixed elements use the layout viewport; iOS can pan the visual viewport
+    // independently while the keyboard is open.
+    root.style.setProperty("--app-layout-height", window.innerHeight + "px");
     const visibleTop = zoomed ? 0 : viewport?.offsetTop || 0;
     root.style.setProperty("--app-visible-top", visibleTop + "px");
   }
@@ -57,6 +60,7 @@
   }
 
   window.addEventListener("resize", scheduleViewportUpdate);
+  window.addEventListener("scroll", scheduleViewportUpdate, { passive: true });
   window.addEventListener("pageshow", scheduleViewportUpdate);
   viewport?.addEventListener("resize", scheduleViewportUpdate);
   viewport?.addEventListener("scroll", scheduleViewportUpdate);
@@ -108,7 +112,7 @@
       error.status = response.status;
       throw error;
     }
-    return response.json();
+    return response.status === 204 ? null : response.json();
   };
 
   if (launchData && telegram?.isVersionAtLeast("6.1")) {

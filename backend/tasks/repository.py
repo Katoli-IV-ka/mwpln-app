@@ -44,6 +44,14 @@ def list_tasks(engine, owner):
         return [present(row) for row in conn.execute(query).mappings()]
 
 
+def delete_task(engine, owner, task_id, version):
+    with engine.begin() as conn:
+        result = conn.execute(sa.delete(tasks).where(
+            tasks.c.owner == owner, tasks.c.id == task_id, tasks.c.version == version))
+        if result.rowcount != 1:
+            raise VersionConflict
+
+
 def save_task(engine, owner, task_id, version, task):
     key = sa.and_(tasks.c.owner == owner, tasks.c.id == task_id)
     values = task.model_dump()

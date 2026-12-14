@@ -34,10 +34,25 @@ function status(message, retry) {
 let generation = 0;
 const openTasks = new Set();
 const pendingTaskUpdates = new Map();
+const deletedTaskIds = new Set();
+let showCompletedTasks = false;
 let projectVersion = -1;
 let projects = [];
 let filterId = "design";
 const projectPage = !!document.querySelector("[data-project-settings]");
+if (projectPage) {
+  const completedToggle = document.createElement("button");
+  completedToggle.type = "button";
+  completedToggle.className = "completed-tasks-toggle";
+  completedToggle.textContent = "Сделанные";
+  completedToggle.setAttribute("aria-pressed", "false");
+  completedToggle.onclick = () => {
+    showCompletedTasks = !showCompletedTasks;
+    completedToggle.setAttribute("aria-pressed", String(showCompletedTasks));
+    drawTasks();
+  };
+  document.querySelector("[data-project-heading]").append(completedToggle);
+}
 const pickerToggle = composer.querySelector("[data-composer-project-toggle]");
 pickerToggle.disabled = true;
 
@@ -94,7 +109,7 @@ function applySnapshot(data, selectId) {
     if (local.version > (snapshot.get(local.id)?.version || 0))
       snapshot.set(local.id, local);
   }
-  window.planTasks = Array.from(snapshot.values());
+  window.planTasks = Array.from(snapshot.values()).filter((task) => !deletedTaskIds.has(task.id));
   document.dispatchEvent(new Event("projects-loaded"));
   status("");
   notifyTasks();
@@ -155,7 +170,8 @@ function drawTasks() {
       return (task.date || planDate(new Date())) === window.homeSelectedDate;
     if (calendar) return task.date === window.calendarSelectedDate;
     return (
-      selectedProject() && task.project === projectValue(selectedProject())
+      selectedProject() && task.project === projectValue(selectedProject()) &&
+      task.completed === showCompletedTasks
     );
   });
   for (const task of tasks) {
@@ -169,6 +185,10 @@ function drawTasks() {
       title.contentEditable = row.open ? "true" : "false";
       if (row.open) title.setAttribute("aria-label", "Название задачи");
       else title.removeAttribute("aria-label");
+      if (!row.open && !description.value.trim()) {
+        description.hidden = true;
+        descriptionButton.hidden = false;
+      }
     });
     const summary = document.createElement("summary");
     const indicator = document.createElementNS(
@@ -222,6 +242,7 @@ function drawTasks() {
     description.rows = 2;
     description.maxLength = 8000;
     description.value = task.description || "";
+    description.hidden = !description.value.trim();
     description.addEventListener("change", () => {
       if (description.value.trim() !== task.description)
         updateTask(task.id, { description: description.value.trim() });
@@ -267,6 +288,25 @@ function drawTasks() {
         );
     }
     meta.append(dateButton, document.createTextNode(" · "), projectButton);
+    const descriptionButton = document.createElement("button");
+    descriptionButton.type = "button";
+    descriptionButton.textContent = "Описание";
+    descriptionButton.hidden = !description.hidden;
+    descriptionButton.onclick = () => {
+      description.hidden = false;
+      descriptionButton.hidden = true;
+      description.focus();
+    };
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "task-delete";
+    deleteButton.textContent = "Удалить";
+    deleteButton.setAttribute("aria-label", "Удалить задачу «" + task.text + "»");
+    deleteButton.onclick = () => {
+      deleteButton.disabled = true;
+      deleteTask(task.id).finally(() => { deleteButton.disabled = false; });
+    };
+    meta.append(descriptionButton, deleteButton);
     detail.append(description, meta);
     row.append(summary, detail);
     const block =
@@ -279,7 +319,39 @@ function drawTasks() {
     (block || list).append(row);
   }
   const empty = document.querySelector("[data-no-project-tasks]");
-  if (empty) empty.hidden = tasks.length > 0;
+  if (empty) {
+    empty.hidden = tasks.length > 0;
+    empty.textContent = showCompletedTasks
+      ? "Сделанных задач в этом проекте пока нет."
+      : "Активных задач в этом проекте пока нет.";
+  }
+}
+
+function deleteTask(id) {
+  const previous = pendingTaskUpdates.get(id) || Promise.resolve();
+  const next = previous.catch(() => {}).then(async () => {
+    const task = planTasks.find((item) => item.id === id);
+    if (!task) return;
+    try {
+      await window.planRequest("/api/tasks/" + id, {
+        method: "DELETE",
+        headers: { "X-Task-Version": String(task.version) },
+      });
+      deletedTaskIds.add(id);
+      window.planTasks = planTasks.filter((item) => item.id !== id);
+      openTasks.delete(id);
+      status("");
+      notifyTasks();
+    } catch (error) {
+      failure(error);
+      if (error.status === 409) await loadTasks();
+    }
+  });
+  pendingTaskUpdates.set(id, next);
+  next.finally(() => {
+    if (pendingTaskUpdates.get(id) === next) pendingTaskUpdates.delete(id);
+  });
+  return next;
 }
 
 function updateTask(id, changes) {

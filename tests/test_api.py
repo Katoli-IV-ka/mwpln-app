@@ -83,6 +83,26 @@ class TaskAPI(unittest.TestCase):
         self.assertEqual(read()["tasks"], [{**before, "project": "", "version": 3}])
         self.assertNotIn("Год", [p["name"] for p in read()["projects"]])
 
+    def test_delete_task_authorization_version_and_persistence(self):
+        task = {"text": "Удалить макет", "project": "Дизайн"}
+        self.save(task, 0)
+
+        def remove(user, version):
+            return self.client.delete(self.url, headers={
+                **signed(user), "X-Task-Version": str(version)})
+
+        self.assertEqual(self.client.delete(self.url, headers={"X-Task-Version": "1"}).status_code, 401)
+        self.assertEqual(remove(self.owner_id + 1, 1).status_code, 409)
+        self.assertEqual(remove(self.owner_id, 2).status_code, 409)
+        self.assertEqual(len(self.client.get("/api/tasks", headers=signed(self.owner_id)).json()), 1)
+        self.save({**task, "description": "Последняя правка"}, 1)
+        self.assertEqual(remove(self.owner_id, 1).status_code, 409)
+        self.assertEqual(remove(self.owner_id, 2).status_code, 204)
+        self.assertEqual(self.client.get("/api/tasks", headers=signed(self.owner_id)).json(), [])
+        self.assertEqual(self.client.get("/api/projects", headers=signed(self.owner_id)).json()["tasks"], [])
+        with TestClient(create_app()) as reopened:
+            self.assertEqual(reopened.get("/api/tasks", headers=signed(self.owner_id)).json(), [])
+
     def test_projects_concurrency_and_existing_tasks(self):
         headers = signed(self.owner_id)
         self.assertEqual(self.save({"text": "Задача", "project": "Дизайн"}, 0).status_code, 200)
