@@ -11,8 +11,15 @@ html,
 body {
   margin: 0;
   height: var(--app-height);
-  overflow: clip;
+  overflow: hidden;
   overscroll-behavior: none;
+}
+/* Keep iOS from scrolling the document underneath the software keyboard.
+   Lists and panels own their scrolling instead. */
+body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
 }
 .app-screen {
   position: relative;
@@ -162,16 +169,18 @@ body {
   margin-right: 74px !important;
 }
 [data-keyboard-open] .app-dock > :is(.od-nav, .home-block-create) {
-  visibility: hidden;
+  display: none;
+}
+[data-keyboard-open] .app-dock {
+  grid-template-rows: auto;
+  gap: 0;
 }
 [data-keyboard-open] .app-screen {
-  height: calc(var(--app-visible-top, 0px) + var(--app-visible-height));
+  top: var(--app-visible-top, 0px);
+  height: var(--app-visible-height);
+  padding-bottom: 0;
 }
 [data-keyboard-open] .app-dock > .task-composer:focus-within:not(:has(.composer-popover:not([hidden]))) {
-  position: fixed;
-  left: var(--app-safe-left);
-  right: var(--app-safe-right);
-  bottom: calc(var(--app-layout-height) - var(--app-visible-top) - var(--app-visible-height) + 8px);
   margin-right: 20px !important;
 }
 .app-screen :is(.composer-popover, .period-popover, .habit-add-panel, .home-block-overlay):not([hidden]) {

@@ -48,11 +48,12 @@
     root.toggleAttribute("data-keyboard-open", keyboardOpen);
     root.style.setProperty("--app-height", appHeight + "px");
     root.style.setProperty("--app-visible-height", visibleHeight + "px");
-    // Fixed elements use the layout viewport; iOS can pan the visual viewport
-    // independently while the keyboard is open.
-    root.style.setProperty("--app-layout-height", window.innerHeight + "px");
     const visibleTop = zoomed ? 0 : viewport?.offsetTop || 0;
     root.style.setProperty("--app-visible-top", visibleTop + "px");
+    // WKWebView can delay visualViewport scroll events until a gesture ends.
+    // Follow its geometry during the gesture as well as keyboard animations.
+    if (keyboardOpen && !document.hidden)
+      resizeFrame = requestAnimationFrame(updateViewport);
   }
 
   function scheduleViewportUpdate() {
@@ -66,6 +67,7 @@
   viewport?.addEventListener("scroll", scheduleViewportUpdate);
   document.addEventListener("focusin", scheduleViewportUpdate);
   document.addEventListener("focusout", scheduleViewportUpdate);
+  document.addEventListener("visibilitychange", scheduleViewportUpdate);
   if (launchData) telegram?.onEvent("viewportChanged", scheduleViewportUpdate);
   updateViewport();
 
