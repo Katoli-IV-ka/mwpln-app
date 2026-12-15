@@ -52,7 +52,7 @@
     var grid = document.querySelector(
         "[data-calendar-grid] > div:nth-child(2)",
       ),
-      header = document.querySelector("[data-fit-screen] > header h1"),
+      header = document.querySelector("[data-fit-screen] header h1"),
       heading = document.querySelector("[data-project-heading]");
     if (!grid || !header || !heading) return false;
     var monthName = month.toLocaleDateString("ru-RU", { month: "long" });
@@ -129,10 +129,10 @@
       return;
     }
     var prev = e.target.closest(
-        '[data-fit-screen] > header button[aria-label="Предыдущий месяц"]',
+        '[data-fit-screen] header button[aria-label="Предыдущий месяц"]',
       ),
       next = e.target.closest(
-        '[data-fit-screen] > header button[aria-label="Следующий месяц"]',
+        '[data-fit-screen] header button[aria-label="Следующий месяц"]',
       );
     if (prev || next) {
       month = new Date(

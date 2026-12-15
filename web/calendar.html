@@ -33,8 +33,8 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 .od-nav a{min-height:var(--ui-touch)!important;border-radius:var(--ui-radius)!important}
 .od-nav svg{width:24px!important;height:24px!important}
 </style><style>
-[data-fit-screen] > header > div:last-child{align-self:flex-start;margin-top:1px}
-[data-fit-screen] > header button[aria-label$="месяц"]{background:transparent!important;color:#32302a}
+[data-fit-screen] header > div:last-child{align-self:flex-start;margin-top:1px}
+[data-fit-screen] header button[aria-label$="месяц"]{background:transparent!important;color:#32302a}
 [data-calendar-grid]{padding-top:16px!important}
 [data-calendar-grid] > div:first-child span{box-sizing:border-box;padding-left:7px;text-align:left!important;font:600 12px/16px Manrope,system-ui,sans-serif!important;color:rgba(20,20,20,.55)!important}
 [data-calendar-grid] > div:nth-child(2) > button,[data-calendar-grid] > div:nth-child(2) > div{height:44px!important;box-sizing:border-box;display:flex!important;align-items:flex-start!important;justify-content:flex-start!important;padding:6px 5px 0 7px!important;border-radius:12px!important}
@@ -189,6 +189,7 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 
 
 <div class="app-screen" data-fit-screen="">
+<div class="app-content">
 <!-- Месяц и промотка -->
 <header style="padding: 40px 25px 0; display: flex; align-items: center; justify-content: space-between">
 <div style="display:flex;flex-direction:column;align-items:flex-start"><h1 style="margin: 0; font-size: 34px; line-height: 38px; font-weight: 800; letter-spacing: -0.85px; color: #141414">Ноябрь</h1><p style="margin:0;font:400 12px/20px Manrope,system-ui,sans-serif;color:#55595f">Цель на неделю: <span aria-label="Цель на неделю" contenteditable="true" data-week-goal="" role="textbox" style="font-weight:700;color:#141414">Добавить цель</span></p></div>
@@ -215,6 +216,7 @@ p[style*="font-size: 12px"],p[style*="font-size:12px"]{font-size:14px!important;
 <h2 data-project-heading="" style="margin:0 0 8px;font-size:14px;line-height:20px;font-weight:700;color:#141414">19 ноября</h2><div aria-live="polite" data-added-tasks=""></div><p data-no-project-tasks="" hidden="">На этот день задач пока нет.</p>
 </section>
 <!-- НАВИГАЦИЯ: Home · Projects · Calendar · Habits -->
+</div>
 <div class="app-dock">
 <form class="task-composer" data-task-composer="">
 <label class="sr-only" for="task-text">Текст задачи</label>

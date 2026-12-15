@@ -31,9 +31,13 @@ body {
   background: #fff;
   color: #141414;
 }
-.app-screen > header {
+.app-screen > header,
+.app-content > header {
   flex: none;
   padding-top: var(--app-header-padding) !important;
+}
+.app-content {
+  display: contents;
 }
 .app-list {
   flex: 1 1 0;
@@ -122,12 +126,12 @@ body {
   }
 }
 @media (min-width: 700px) {
-  .app-screen:has(> [data-calendar-grid]) {
+  .app-screen:has([data-calendar-grid]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  .app-screen:has(> [data-calendar-grid]) > :is(header, .app-dock) {
+  .app-screen:has([data-calendar-grid]) :is(header, .app-dock) {
     grid-column: 1 / -1;
   }
   .app-screen > .habits-main {
@@ -179,6 +183,21 @@ body {
   top: var(--app-visible-top, 0px);
   height: var(--app-visible-height);
   padding-bottom: 0;
+}
+[data-keyboard-open] .app-screen:has(> .app-content) {
+  display: flex;
+}
+/* Headers and the month grid can exceed the space above the keyboard.
+   Scroll them together with the tasks, keeping the dock outside this area. */
+[data-keyboard-open] .app-content {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-keyboard-open] .app-content .app-list {
+  overflow: visible;
 }
 [data-keyboard-open] .app-dock > .task-composer:focus-within:not(:has(.composer-popover:not([hidden]))) {
   margin-right: 20px !important;
