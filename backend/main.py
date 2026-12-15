@@ -37,6 +37,13 @@ def create_app():
     app.include_router(project_router)
     app.include_router(habit_router)
 
+    @app.middleware("http")
+    async def revalidate_app_files(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.endswith((".html", ".js", ".css")):
+            response.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
+        return response
+
     @app.get("/health/ready")
     def readiness(request: Request):
         try:

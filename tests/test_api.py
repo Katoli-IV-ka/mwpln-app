@@ -174,6 +174,12 @@ class TaskAPI(unittest.TestCase):
         for headers in [{}, signed(11, age=90000), {"Authorization": "tma hash=invalid"}]:
             self.assertEqual(self.client.get("/api/tasks", headers=headers).status_code, 401)
 
+    def test_app_files_require_cache_revalidation(self):
+        for path in ["/", "/projects.html", "/calendar.html", "/app.js", "/app.css", "/platform/telegram.js"]:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-cache, max-age=0, must-revalidate")
+
     def test_validation(self):
         for payload in [{"text": " "}, {"text": "А", "date": "2026-02-31"},
                         {"text": "А", "time": "11:00", "timeEnd": "10:00"}]:
