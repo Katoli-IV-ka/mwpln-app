@@ -165,6 +165,13 @@ body {
   background: transparent;
   box-shadow: none;
 }
+.app-dock--navigation {
+  grid-template-rows: auto;
+  gap: 0;
+}
+.app-dock--navigation > .od-nav {
+  grid-area: 1 / 1;
+}
 .app-dock > .home-block-create {
   justify-self: end;
   margin-right: 20px;
@@ -178,6 +185,9 @@ body {
 [data-keyboard-open] .app-dock {
   grid-template-rows: auto;
   gap: 0;
+}
+[data-keyboard-open] .app-dock--navigation {
+  display: none;
 }
 [data-keyboard-open] .app-screen {
   top: var(--app-visible-top, 0px);
@@ -350,8 +360,15 @@ body {
   border: 0;
   background: transparent;
 }
+.live-task.task-disclosure > summary {
+  min-height: 30px;
+  padding: 3px 0;
+  align-items: center;
+}
+.live-task.task-disclosure > summary .task-chevron { order: -1; margin: 0; }
+.live-task.task-disclosure > summary .task-check { order: 2; margin: 0; }
 .live-task .task-title { overflow-wrap: anywhere; }
-.live-task .task-details { padding: 0 12px 10px 36px; }
+.live-task .task-details { padding: 0 0 10px; }
 .live-task .task-title-input,
 .live-task .task-description-control {
   display: block;
@@ -410,9 +427,6 @@ select,
   flex-wrap: wrap;
   gap: 6px;
 }
-.live-task .task-details-meta .task-delete {
-  margin-left: auto;
-}
 [data-project-heading] {
   display: flex;
   align-items: center;
@@ -461,14 +475,6 @@ select,
 .home-block-menu { display: flex; flex: none; align-items: center; gap: 8px; }
 .home-block-menu button { padding: 4px 0; font: 600 11px/16px Manrope, system-ui, sans-serif; }
 .home-block-menu .home-block-delete { color: #a63a2e; }
-[data-home-tasks] .live-task.task-disclosure summary {
-  min-height: 30px;
-  padding: 3px 0;
-  align-items: center;
-}
-[data-home-tasks] .live-task.task-disclosure summary .task-chevron { order: -1; margin: 0; }
-[data-home-tasks] .live-task.task-disclosure summary .task-check { order: 2; margin: 0; }
-[data-home-tasks] .live-task .task-details { padding-left: 0; }
 .home-block-overlay {
   position: fixed;
   inset: 0;
