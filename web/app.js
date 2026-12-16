@@ -313,6 +313,29 @@ function drawTasks() {
       deleteButton.disabled = true;
       deleteTask(task.id).finally(() => { deleteButton.disabled = false; });
     };
+    if (window.planAssistantAvailable && planAssistantAvailable.ai) {
+      const step = document.createElement("button");
+      step.type = "button";
+      step.textContent = "Первый шаг";
+      const suggestion = document.createElement("p");
+      suggestion.setAttribute("role", "status");
+      suggestion.hidden = true;
+      step.onclick = async () => {
+        step.disabled = true;
+        try {
+          const result = await window.planRequest("/api/assistant/tasks/" + task.id + "/first-step", { method: "POST" });
+          suggestion.textContent = result.step || "Попробуйте уточнить задачу.";
+          suggestion.hidden = false;
+        } catch (error) {
+          suggestion.textContent = error.message;
+          suggestion.hidden = false;
+        } finally {
+          step.disabled = false;
+        }
+      };
+      meta.append(step);
+      detail.append(suggestion);
+    }
     meta.append(descriptionButton, deleteButton);
     detail.append(description, meta);
     row.append(summary, detail);
@@ -506,3 +529,16 @@ window.addEventListener("pageshow", (event) => {
     true,
   );
 })();
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const capabilities = await window.planRequest("/api/assistant/capabilities");
+    window.planAssistantAvailable = capabilities;
+    if (capabilities.ai && !document.activeElement?.closest(".live-task")) drawTasks();
+  } catch {
+    // The planner is available when the assistant is turned off.
+  }
+});
+window.addEventListener("focus", () => {
+  if (window.planAssistantAvailable && !document.activeElement?.closest(".app-list,.task-composer")) loadTasks();
+});

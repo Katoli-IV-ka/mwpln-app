@@ -101,6 +101,7 @@
       };
       let detail;
       if (
+        path.startsWith("/api/assistant") ||
         (path.startsWith("/api/habits") &&
           [404, 409].includes(response.status)) ||
         (path.startsWith("/api/projects") && response.status === 409)
@@ -114,7 +115,8 @@
       error.status = response.status;
       throw error;
     }
-    return response.status === 204 ? null : response.json();
+    if (response.status === 204) return null;
+    return options.binary ? response.blob() : response.json();
   };
 
   if (launchData && telegram?.isVersionAtLeast("6.1")) {

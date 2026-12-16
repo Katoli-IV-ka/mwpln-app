@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ассистент · MWPLN</title>
+  <link rel="stylesheet" href="/assistant.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+</head>
+<body>
+  <main>
+    <header><a href="/home.html">← План дня</a><h1>Ассистент</h1></header>
+    <nav aria-label="Разделы ассистента">
+      <button type="button" data-view="inbox" aria-pressed="true">Входящие</button>
+      <button type="button" data-view="plan" aria-pressed="false">План</button>
+      <button type="button" data-view="notes" aria-pressed="false">Заметки</button>
+      <button type="button" data-view="reminders" aria-pressed="false">Напоминания</button>
+      <button type="button" data-view="habits" aria-pressed="false">Привычки</button>
+      <button type="button" data-view="settings" aria-pressed="false">Настройки</button>
+    </nav>
+    <p role="status" id="feedback">Загрузка…</p>
+    <section id="panel" aria-live="polite"></section>
+  </main>
+  <script src="/platform/telegram.js"></script>
+  <script src="/shared-local.js"></script>
+  <script src="/assistant.js"></script>
+</body>
+</html>

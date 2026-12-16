@@ -1,5 +1,10 @@
 **
 !requirements.txt
+!app/
+!app/**
+!bot_runtime.py
+!assistant_migrations/
+!assistant_migrations/**
 !backend/
 !backend/**
 !web/

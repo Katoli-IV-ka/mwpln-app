@@ -1,4 +1,5 @@
 """Sync habit settings and daily completion between Telegram sessions."""
+import json
 from datetime import date
 from typing import Annotated
 
@@ -9,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from .auth import owner
+from . import shared_planner as shared
 
 router = APIRouter(prefix="/api/habits", tags=["habits"])
 Owner = Annotated[int, Depends(owner)]
@@ -83,6 +85,11 @@ def version_conflict():
 
 @router.get("")
 def read(request: Request, user: Owner):
+    if request.app.state.assistant is not None:
+        with request.app.state.engine.begin() as conn:
+            shared.ensure_user(conn, user)
+            return [shared.present_habit(conn, user, row)
+                    for row in shared.habit_rows(conn, user).all()]
     query = sa.select(habits).where(habits.c.owner == user, habits.c.settings.is_not(None)).order_by(habits.c.id)
     with request.app.state.engine.connect() as conn:
         return [present(row) for row in conn.execute(query)]
@@ -90,6 +97,15 @@ def read(request: Request, user: Owner):
 
 @router.post("/import")
 def import_legacy(request: Request, payload: ImportBatch, user: Owner):
+    if request.app.state.assistant is not None:
+        with request.app.state.engine.begin() as conn:
+            shared.ensure_user(conn, user)
+            for item in sorted(payload.items, key=lambda item: item.id):
+                settings = item.model_dump(exclude={"id", "completed"})
+                habit_id = shared.insert_habit(conn, user, item.id, settings)
+                if habit_id and item.completed:
+                    shared.set_mark(conn, user, habit_id, payload.day, True)
+        return {"ok": True}
     with request.app.state.engine.begin() as conn:
         begin_write(conn)
         # A deterministic order avoids deadlocks when two devices import overlapping lists.
@@ -102,6 +118,33 @@ def import_legacy(request: Request, payload: ImportBatch, user: Owner):
 @router.put("/{key}")
 def save(request: Request, key: HabitID, payload: Habit, user: Owner, version: Version):
     settings = payload.model_dump()
+    if request.app.state.assistant is not None:
+        with request.app.state.engine.begin() as conn:
+            shared.ensure_user(conn, user)
+            if version == 0:
+                shared.insert_habit(conn, user, key, settings)
+            row = shared.habit_or_404(conn, user, key)
+            result = shared.present_habit(conn, user, row)
+            if all(settings[k] == result[k] for k in settings):
+                return result
+            if row.version != version:
+                raise version_conflict()
+            goal = row.goal_target
+            if row.tracking_type != "boolean":
+                raw_goal = settings["goal"]
+                if raw_goal and (not raw_goal.isdecimal() or not 0 < int(raw_goal) <= 2147483647):
+                    raise HTTPException(422, "Укажите числовую цель")
+                goal = int(raw_goal) if raw_goal else None
+            updated = shared.rows(conn, """
+                UPDATE assistant.habits SET name = :name, mini_app = CAST(:settings AS jsonb),
+                    primary_unit = :unit, goal_target = :goal,
+                    tracking_mode = :mode, updated_at = now()
+                WHERE user_id = :user AND id = :id RETURNING *
+            """, user=user, id=row.id, name=payload.name, unit=payload.unit[:32] or None,
+                goal=goal, settings=json.dumps(settings),
+                mode="daily_accumulator" if payload.countSets and row.tracking_type != "boolean"
+                else "single_entry").one()
+            return shared.present_habit(conn, user, updated)
     with request.app.state.engine.begin() as conn:
         begin_write(conn)
         condition = filter_key(user, key)
@@ -118,6 +161,12 @@ def save(request: Request, key: HabitID, payload: Habit, user: Owner, version: V
 
 @router.put("/{key}/marks/{day}")
 def mark(request: Request, key: HabitID, day: date, payload: Mark, user: Owner):
+    if request.app.state.assistant is not None:
+        with request.app.state.engine.begin() as conn:
+            shared.ensure_user(conn, user)
+            row = shared.habit_or_404(conn, user, key)
+            shared.set_mark(conn, user, row.id, day, payload.completed)
+            return shared.present_habit(conn, user, row)
     with request.app.state.engine.begin() as conn:
         begin_write(conn)
         condition = filter_key(user, key)
@@ -133,6 +182,17 @@ def mark(request: Request, key: HabitID, day: date, payload: Mark, user: Owner):
 
 @router.delete("/{key}")
 def delete(request: Request, key: HabitID, user: Owner, version: Version):
+    if request.app.state.assistant is not None:
+        with request.app.state.engine.begin() as conn:
+            shared.ensure_user(conn, user)
+            row = shared.habit_or_404(conn, user, key)
+            if row.version != version:
+                raise version_conflict()
+            shared.rows(conn, """
+                UPDATE assistant.habits SET status = 'archived'
+                WHERE user_id = :user AND id = :id RETURNING id
+            """, user=user, id=row.id)
+        return {"ok": True}
     with request.app.state.engine.begin() as conn:
         begin_write(conn)
         condition = filter_key(user, key)

@@ -8,18 +8,33 @@
       var saved = window.planLocal.getItem(storageKey);
       if (saved !== null) goal.textContent = saved;
     } catch (e) {}
+    let serverGoal = false;
+    let changed = false;
+    goal.addEventListener("input", () => { changed = true; });
+    sharedPlannerLocal().then(data => {
+      if (!data) return;
+      serverGoal = true;
+      if (!changed && document.activeElement !== goal)
+        goal.textContent = data.goal || "Добавить цель";
+    }).catch(error => status(error.message));
     goal.addEventListener("keydown", function (e) {
       if (e.key === "Enter") {
         e.preventDefault();
         goal.blur();
       }
     });
-    goal.addEventListener("blur", function () {
+    goal.addEventListener("blur", async function () {
+      if (!changed) return;
       var value = goal.textContent.trim();
       goal.textContent = value || "Добавить цель";
       try {
-        window.planLocal.setItem(storageKey, goal.textContent);
-      } catch (e) {}
+        if (serverGoal) {
+          await assistantJSON("/goal/" + planDate(new Date()), "PUT", { goal: value });
+        } else {
+          window.planLocal.setItem(storageKey, goal.textContent);
+        }
+        changed = false;
+      } catch (error) { status(error.message); }
     });
     return true;
   }

@@ -68,7 +68,7 @@
 
 (function () {
   var key = "home-custom-blocks-v1",
-    names = [];
+    names = [], sharedBlocks = false;
   try {
     names = JSON.parse(window.planLocal.getItem(key) || "[]");
     if (!Array.isArray(names)) names = [];
@@ -86,6 +86,7 @@
       )
         return;
       var section = document.createElement("section");
+      section.dataset.blockName = name;
       section.style.cssText = "display:flex;flex-direction:column;gap:4px";
       var head = document.createElement("div");
       head.className = "home-block-heading";
@@ -129,13 +130,24 @@
     var remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "Удалить блок";
-    remove.onclick = function () {
+    remove.onclick = async function () {
+      if (sharedBlocks) {
+        remove.disabled = true;
+        try {
+          await assistantJSON("/blocks?name=" + encodeURIComponent(name), "DELETE");
+        } catch (error) {
+          hint.textContent = error.message;
+          remove.disabled = false;
+          return;
+        }
+      }
       names = names.filter(function (item) { return item !== name; });
-      window.planLocal.setItem(key, JSON.stringify(names));
+      if (!sharedBlocks) window.planLocal.setItem(key, JSON.stringify(names));
       section.remove();
       closeMenu();
       document.dispatchEvent(new CustomEvent("home-date-change"));
       document.querySelector("[data-create-block]").focus();
+      if (sharedBlocks) loadTasks();
     };
     menu.append(hint, remove);
     head.after(menu);
@@ -203,7 +215,7 @@
       overlay.hidden = true;
     }
   });
-  document.addEventListener("submit", function (e) {
+  document.addEventListener("submit", async function (e) {
     if (!e.target.matches(".home-block-dialog")) return;
     e.preventDefault();
     var form = e.target,
@@ -224,9 +236,22 @@
       form.elements.blockName.reportValidity();
       return;
     }
+    if (sharedBlocks) {
+      const submit = form.querySelector("[type=submit]");
+      submit.disabled = true;
+      try {
+        await assistantJSON("/blocks", "POST", { name });
+      } catch (error) {
+        form.elements.blockName.setCustomValidity(error.message);
+        form.elements.blockName.reportValidity();
+        return;
+      } finally {
+        submit.disabled = false;
+      }
+    }
     names.push(name);
     try {
-      window.planLocal.setItem(key, JSON.stringify(names));
+      if (!sharedBlocks) window.planLocal.setItem(key, JSON.stringify(names));
     } catch (err) {}
     render();
     document.dispatchEvent(new CustomEvent("home-date-change"));
@@ -248,8 +273,26 @@
       }
     }
   });
+  async function refreshBlocks() {
+    try {
+      const data = await sharedPlannerLocal();
+      if (!data) return;
+      sharedBlocks = true;
+      names = data.blocks;
+      document.querySelector(".assistant-link").hidden = false;
+      document.querySelectorAll("[data-block-name]").forEach(section => {
+        if (!names.includes(section.dataset.blockName)) section.remove();
+      });
+      render();
+      document.dispatchEvent(new CustomEvent("home-date-change"));
+    } catch (error) {
+      status(error.message, refreshBlocks);
+    }
+  }
   function init() {
     if (!render()) return false;
+    refreshBlocks();
+    window.addEventListener("pageshow", event => { if (event.persisted) refreshBlocks(); });
     document.dispatchEvent(new CustomEvent("project-selection-change"));
     return true;
   }

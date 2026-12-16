@@ -1,0 +1,214 @@
+"""Exercise cutover, Telegram identity and shared data against PostgreSQL."""
+
+from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+import os
+import unittest
+from unittest.mock import AsyncMock, patch
+from urllib.parse import urlencode
+from uuid import uuid4
+
+from alembic import command
+from alembic.config import Config
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+
+from backend.assistant_db import migrate_assistant
+from backend.database import database_url
+from backend.main import create_app
+
+TOKEN = "12345:integration-test"
+
+
+def auth(user):
+    fields = {"auth_date": str(int(datetime.now(timezone.utc).timestamp())),
+              "user": json.dumps({"id": user})}
+    key = hmac.digest(b"WebAppData", TOKEN.encode(), "sha256")
+    fields["hash"] = hmac.new(key, "\n".join(f"{k}={v}" for k, v in sorted(fields.items())).encode(),
+                              hashlib.sha256).hexdigest()
+    return {"Authorization": "tma " + urlencode(fields)}
+
+
+@unittest.skipUnless(os.getenv("PLAN_TEST_ASSISTANT_URL"), "requires a disposable PostgreSQL database")
+class AssistantIntegration(unittest.TestCase):
+    def setUp(self):
+        self.user = uuid4().int % (2**59) + 1
+        self.headers = auth(self.user)
+        self.enterContext(patch.dict(os.environ, {
+            "DATABASE_URL": os.environ["PLAN_TEST_ASSISTANT_URL"], "MIGRATION_DATABASE_URL": "",
+            "APP_ENV": "test", "PLAN_ASSISTANT_ENABLED": "0", "PUBLIC_URL": "",
+            "TELEGRAM_WEBHOOK_SECRET": "webhook-test", "SYNC_ENABLED": "false",
+            "TELEGRAM_BOT_TOKEN": TOKEN, "MASTER_ENCRYPTION_KEY": Fernet.generate_key().decode(),
+        }))
+        command.upgrade(Config("alembic.ini"), "head")
+        migrate_assistant(database_url())
+
+    def client(self):
+        return TestClient(create_app(), headers=self.headers)
+
+    def test_existing_records_and_bot_writes_use_same_database(self):
+        task_id = str(uuid4())
+        task = {"text": "Существующая задача", "project": "Дизайн", "date": "2026-12-16",
+                "time": "09:00", "timeEnd": "10:00", "homeBlock": "Утро", "completed": True}
+        with self.client() as old:
+            saved = old.put("/api/tasks/" + task_id, json=task, headers={"X-Task-Version": "0"})
+            self.assertEqual(saved.status_code, 200, saved.text)
+            stamp = saved.json()["completedAt"]
+            habit = old.put("/api/habits/legacy", json={"name": "Чтение", "weeklyCount": 3, "goal": "Двадцать страниц"},
+                            headers={"X-Habit-Version": "0"})
+            self.assertEqual(habit.status_code, 200, habit.text)
+            self.assertEqual(old.put("/api/habits/legacy/marks/2026-12-16", json={"completed": True}).status_code, 200)
+            self.assertEqual(old.put("/api/habits/second", json={"name": "Чтение", "weeklyCount": 7},
+                                     headers={"X-Habit-Version": "0"}).status_code, 200)
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            response = app.get("/api/projects")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["tasks"], [{**task, "description": "", "id": task_id,
+                                                         "version": 1, "completedAt": stamp}])
+            habits = {item["id"]: item for item in app.get("/api/habits").json()}
+            self.assertEqual(set(habits), {"legacy", "second"})
+            habit = habits["legacy"]
+            self.assertEqual((habit["id"], habit["goal"], habit["marks"]),
+                             ("legacy", "Двадцать страниц", {"2026-12-16": True}))
+            # Exercise the repository called by Telegram, using the running bot's session factory.
+            async def rename_through_bot():
+                from app.infrastructure.database.repositories.task_repo import TaskRepo
+                async with app.app.state.assistant.sessions.begin() as db:
+                    repo = TaskRepo(db)
+                    existing = (await repo.list_all(self.user))[0]
+                    await repo.update_title(self.user, existing.id, "Правка в Telegram")
+
+            app.portal.call(rename_through_bot)
+            current = app.get("/api/tasks").json()[0]
+            self.assertEqual((current["text"], current["version"]), ("Правка в Telegram", 2))
+            self.assertEqual(app.put("/api/tasks/" + task_id, json=task,
+                                     headers={"X-Task-Version": "1"}).status_code, 409)
+            self.assertEqual(app.delete("/api/tasks/" + task_id, headers={"X-Task-Version": "2"}).status_code, 204)
+            self.assertEqual(app.get("/api/tasks").json(), [])
+
+    def test_inbox_plan_and_user_isolation(self):
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            result = app.post("/api/assistant/inbox", json={"text": "Новая заметка"})
+            self.assertEqual(result.status_code, 200, result.text)
+            item = result.json()["id"]
+            self.assertEqual(app.post(f"/api/assistant/inbox/{item}", json={"action": "note"},
+                                      headers=auth(self.user + 1)).status_code, 404)
+            converted = app.post(f"/api/assistant/inbox/{item}", json={"action": "note", "title": "Проверка"})
+            self.assertEqual(converted.status_code, 200, converted.text)
+            self.assertEqual(app.get("/api/assistant/workspace").json()["notes"][0]["title"], "Проверка")
+            self.assertEqual(app.get("/api/assistant/workspace", headers=auth(self.user + 1)).json()["notes"], [])
+
+            result = app.post("/api/assistant/plan/draft", json={"date": "2026-12-16", "text": "Утро\n- Сделать задачу"})
+            self.assertEqual(result.status_code, 200, result.text)
+            draft = result.json()
+            result = app.post(f"/api/assistant/plan/draft/{draft['id']}/confirm", json={"revision": draft["revision"]})
+            self.assertEqual(result.status_code, 200, result.text)
+            item = result.json()["blocks"][0]["items"][0]
+            self.assertEqual(app.put(f"/api/assistant/plan/items/{item['id']}", json={"completed": True}).status_code, 200)
+            self.assertTrue(app.get("/api/assistant/plan/2026-12-16").json()["plan"]["blocks"][0]["items"][0]["is_completed"])
+            self.assertEqual(app.post("/telegram/webhook", json={"update_id": 1}).status_code, 401)
+            self.assertEqual(app.post("/telegram/webhook", json={"update_id": 1},
+                                      headers={"X-Telegram-Bot-Api-Secret-Token": "webhook-test"}).status_code, 204)
+
+    def test_telegram_update_delivered_once_and_week_goal_shared(self):
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            event = {
+                "update_id": self.user,
+                "message": {"message_id": 1, "date": int(datetime.now(timezone.utc).timestamp()),
+                            "chat": {"id": self.user, "type": "private"},
+                            "from": {"id": self.user, "is_bot": False, "first_name": "Tester"},
+                            "text": "/week Общая цель",
+                            "entities": [{"type": "bot_command", "offset": 0, "length": 5}]},
+            }
+            header = {"X-Telegram-Bot-Api-Secret-Token": "webhook-test"}
+            with patch.object(app.app.state.assistant.bot.session, "make_request", new_callable=AsyncMock) as send:
+                for _ in range(2):
+                    result = app.post("/telegram/webhook", json=event, headers=header)
+                    self.assertEqual(result.status_code, 204, result.text)
+                send.assert_awaited_once()
+            from zoneinfo import ZoneInfo
+            today = datetime.now(ZoneInfo("Europe/Minsk")).date()
+            self.assertEqual(app.get(f"/api/assistant/local/{today}").json()["goal"], "Общая цель")
+
+    def test_notion_archive_survives_failed_delivery(self):
+        from sqlalchemy import text
+        from app.domain.entities.notion_config import NotionConfig
+
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            task_id = str(uuid4())
+            response = app.put("/api/tasks/" + task_id, json={"text": "Синхронизировать"},
+                               headers={"X-Task-Version": "0"})
+            self.assertEqual(response.status_code, 200, response.text)
+            engine = app.app.state.engine
+            with engine.begin() as conn:
+                config_id = conn.execute(text("""
+                    INSERT INTO assistant.notion_configs (user_id, database_id, is_active)
+                    VALUES (:user, :db, true) RETURNING id
+                """), {"user": self.user, "db": str(uuid4())}).scalar_one()
+                conn.execute(text("UPDATE assistant.tasks SET notion_page_id = 'fake-page' WHERE user_id = :user"),
+                             {"user": self.user})
+            self.assertEqual(app.delete("/api/tasks/" + task_id, headers={"X-Task-Version": "1"}).status_code, 204)
+            sync = app.app.state.assistant.sync
+            config = NotionConfig(config_id, self.user, "fake-db")
+            with patch.object(sync._task_updater, "archive", side_effect=[RuntimeError("offline"), None]) as archive:
+                with self.assertLogs("app.infrastructure.sync.notion_sync", level="ERROR"):
+                    app.portal.call(sync._archive_pending, None, config, self.user)
+                with engine.connect() as conn:
+                    self.assertEqual(conn.execute(text("""
+                        SELECT count(*) FROM assistant.notion_archives WHERE user_id = :user AND archived_at IS NULL
+                    """), {"user": self.user}).scalar_one(), 1)
+                app.portal.call(sync._archive_pending, None, config, self.user)
+                self.assertEqual(archive.await_count, 2)
+            with engine.connect() as conn:
+                self.assertEqual(conn.execute(text("""
+                    SELECT count(*) FROM assistant.notion_archives WHERE user_id = :user AND archived_at IS NULL
+                """), {"user": self.user}).scalar_one(), 0)
+
+    def test_notion_pull_preserves_unmapped_project_and_pushes_web_edit(self):
+        from types import SimpleNamespace
+        from sqlalchemy import text
+        from app.domain.entities.notion_config import NotionConfig
+
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            task_id = str(uuid4())
+            path = "/api/tasks/" + task_id
+            new_task = {"text": "Локальная задача", "project": "Дизайн", "time": "10:00"}
+            response = app.put(path, json=new_task, headers={"X-Task-Version": "0"})
+            self.assertEqual(response.status_code, 200, response.text)
+            with app.app.state.engine.begin() as conn:
+                config_id = conn.execute(text("""
+                    INSERT INTO assistant.notion_configs (user_id, database_id, is_active)
+                    VALUES (:user, :db, true) RETURNING id
+                """), {"user": self.user, "db": str(uuid4())}).scalar_one()
+                conn.execute(text("""
+                    UPDATE assistant.tasks SET notion_page_id = 'fake-page', notion_dirty = false,
+                        notion_project_dirty = false WHERE user_id = :user
+                """), {"user": self.user})
+            config = NotionConfig(config_id, self.user, "fake-db")
+            remote = SimpleNamespace(id="fake-page", title="Правка из Notion", is_completed=False,
+                                     date=None, description=None, project_page_ids=[])
+            sync = app.app.state.assistant.sync
+            with patch.object(sync._task_fetcher, "fetch_tasks", new_callable=AsyncMock, return_value=[remote]):
+                app.portal.call(sync._pull, None, config, self.user)
+            task = app.get("/api/tasks").json()[0]
+            self.assertEqual((task["text"], task["project"], task["time"]),
+                             ("Правка из Notion", "Дизайн", "10:00"))
+            changed = app.put(path, json={**new_task, "text": "Правка из Mini App"},
+                              headers={"X-Task-Version": str(task["version"])})
+            self.assertEqual(changed.status_code, 200, changed.text)
+            with patch.object(sync._task_updater, "update_title", new_callable=AsyncMock) as update_title, \
+                    patch.object(sync._task_updater, "update_due_date", new_callable=AsyncMock), \
+                    patch.object(sync._task_updater, "mark_not_done", new_callable=AsyncMock):
+                app.portal.call(sync._push_pending, None, config, self.user)
+                update_title.assert_awaited_once_with(None, "fake-page", "Правка из Mini App", config)
+            with app.app.state.engine.connect() as conn:
+                self.assertFalse(conn.execute(text("""
+                    SELECT notion_dirty FROM assistant.tasks WHERE user_id = :user
+                """), {"user": self.user}).scalar_one())

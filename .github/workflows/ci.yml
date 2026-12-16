@@ -34,6 +34,10 @@ jobs:
           DATABASE_URL="$PLAN_TEST_POSTGRES_URL" python -m alembic upgrade head
           DATABASE_URL="$PLAN_TEST_POSTGRES_URL" python -m alembic upgrade head
           python -m unittest -v tests.test_api
+      - name: Verify assistant integration on PostgreSQL
+        env:
+          PLAN_TEST_ASSISTANT_URL: postgresql://planner:ci_only@127.0.0.1:5432/planner_test
+        run: python -m unittest -v tests.test_assistant
       - name: Check client scripts
         run: for file in web/*.js web/platform/*.js; do node --check "$file"; done
       - name: Build and smoke-test production image

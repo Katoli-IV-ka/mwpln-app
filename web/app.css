@@ -462,3 +462,10 @@ select,
 
 .calendar-subtitle { margin: 0; font: 400 12px/20px Manrope, system-ui, sans-serif; color: #55595f; }
 .calendar-subtitle [data-week-goal]:not(:focus) { font-size: 12px !important; }
+
+.assistant-link {
+  align-self: flex-start;
+  color: #55595f;
+  padding: 4px 10px;
+  font: 600 12px/20px Manrope, system-ui, sans-serif;
+}
