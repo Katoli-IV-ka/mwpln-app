@@ -48,14 +48,15 @@ class Payload(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
-class LocalData(Payload):
-    blocks: list[Name] = Field(default_factory=list, max_length=200)
-    goal: str = Field(default="", max_length=1000)
-    week: date
-
-
 class Block(Payload):
     name: Name
+    start: str = Field(default="", pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^$")
+
+
+class LocalData(Payload):
+    blocks: list[Name | Block] = Field(default_factory=list, max_length=200)
+    goal: str = Field(default="", max_length=1000)
+    week: date
 
 
 class Goal(Payload):
@@ -98,19 +99,21 @@ def monday(day):
 def local_data(request: Request, user: Owner, runtime: Runtime, week: date):
     with request.app.state.engine.connect() as conn:
         blocks = rows(conn, """
-            SELECT name FROM assistant.block_templates WHERE user_id = :user ORDER BY position
+            SELECT name, start FROM assistant.block_templates WHERE user_id = :user ORDER BY position
         """, user=user)
         goal = rows(conn, """
             SELECT goal FROM assistant.week_goals WHERE user_id = :user AND week_start = :week
         """, user=user, week=monday(week)).first()
-        return {"blocks": [block.name for block in blocks], "goal": goal.goal if goal else ""}
+        return {"blocks": [dict(block) for block in blocks], "goal": goal.goal if goal else ""}
 
 
 @router.post("/local/import")
 def import_local(request: Request, user: Owner, runtime: Runtime, payload: LocalData):
     with request.app.state.engine.begin() as conn:
-        for name in payload.blocks:
-            insert_block(conn, user, name)
+        for block in payload.blocks:
+            if isinstance(block, str):
+                block = Block(name=block)
+            insert_block(conn, user, block)
         if payload.goal:
             rows(conn, """
                 INSERT INTO assistant.week_goals (user_id, week_start, goal) VALUES (:user, :week, :goal)
@@ -119,17 +122,39 @@ def import_local(request: Request, user: Owner, runtime: Runtime, payload: Local
     return {"ok": True}
 
 
-def insert_block(conn, user, name):
+def insert_block(conn, user, block):
     rows(conn, """
-        INSERT INTO assistant.block_templates (user_id, name) VALUES (:user, :name)
+        INSERT INTO assistant.block_templates (user_id, name, start) VALUES (:user, :name, :start)
         ON CONFLICT DO NOTHING RETURNING user_id
-    """, user=user, name=name)
+    """, user=user, **block.model_dump())
 
 
 @router.post("/blocks")
 def add_block(request: Request, user: Owner, runtime: Runtime, payload: Block):
     with request.app.state.engine.begin() as conn:
-        insert_block(conn, user, payload.name)
+        insert_block(conn, user, payload)
+    return {"ok": True}
+
+
+@router.put("/blocks")
+def edit_block(request: Request, user: Owner, runtime: Runtime, name: Name, payload: Block):
+    with request.app.state.engine.begin() as conn:
+        if payload.name != name and rows(conn, """
+            SELECT 1 FROM assistant.block_templates WHERE user_id = :user AND lower(name) = lower(:name)
+                AND name <> :old
+        """, user=user, name=payload.name, old=name).first():
+            raise HTTPException(409, "Такой блок уже есть")
+        edited = rows(conn, """
+            UPDATE assistant.block_templates SET name = :name, start = :start
+            WHERE user_id = :user AND name = :old RETURNING name
+        """, user=user, old=name, **payload.model_dump()).first()
+        if edited is None:
+            raise HTTPException(404, "Блок не найден")
+        if payload.name != name:
+            rows(conn, """
+                UPDATE assistant.tasks SET home_block = :name
+                WHERE user_id = :user AND home_block = :old RETURNING id
+            """, user=user, old=name, name=payload.name)
     return {"ok": True}
 
 

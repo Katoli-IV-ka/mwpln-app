@@ -212,3 +212,19 @@ class AssistantIntegration(unittest.TestCase):
                 self.assertFalse(conn.execute(text("""
                     SELECT notion_dirty FROM assistant.tasks WHERE user_id = :user
                 """), {"user": self.user}).scalar_one())
+
+    def test_day_block_start_and_rename_keep_tasks_attached(self):
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            self.assertEqual(app.post("/api/assistant/blocks",
+                                      json={"name": "Утро", "start": "09:30"}).status_code, 200)
+            task = app.put("/api/tasks/" + str(uuid4()),
+                           json={"text": "План", "homeBlock": "Утро"},
+                           headers={"X-Task-Version": "0"})
+            self.assertEqual(task.status_code, 200)
+            changed = app.put("/api/assistant/blocks", params={"name": "Утро"},
+                              json={"name": "День", "start": "12:00"})
+            self.assertEqual(changed.status_code, 200, changed.text)
+            snapshot = app.get("/api/assistant/local/2026-12-16").json()
+            self.assertEqual(snapshot["blocks"], [{"name": "День", "start": "12:00"}])
+            self.assertEqual(app.get("/api/tasks").json()[0]["homeBlock"], "День")

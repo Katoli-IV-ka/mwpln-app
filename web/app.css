@@ -434,31 +434,41 @@ select,
   font-weight: 700;
 }
 
-[data-home-tasks] section > div:first-child {
+[data-home-tasks] { gap: 12px; }
+[data-home-tasks] [data-added-tasks]:empty { display: none; }
+[data-home-tasks] [data-block-name] { display: flex; flex-direction: column; }
+.home-block-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 6px;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
+.home-block-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+.home-block-label h2 { margin: 0; overflow-wrap: anywhere; }
+.home-block-label time { font-size: 12px; color: #55595f; white-space: nowrap; }
 [data-home-tasks] button[aria-label="Добавить в блок"] {
-  display: flex;
+  display: grid;
+  place-items: center;
   flex: none;
+  min-width: 24px;
   padding: 0;
-  margin: 0;
-  align-self: center;
+  color: #555e55;
 }
-.home-block-menu {
-  display: flex;
+.home-block-menu { display: flex; flex: none; align-items: center; gap: 8px; }
+.home-block-menu button { padding: 4px 0; font: 600 11px/16px Manrope, system-ui, sans-serif; }
+.home-block-menu .home-block-delete { color: #a63a2e; }
+[data-home-tasks] .live-task.task-disclosure summary {
+  min-height: 30px;
+  padding: 3px 0;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid #e1e4df;
-  border-radius: 12px;
-  background: #fff;
-  font: 500 12px/18px Manrope, system-ui, sans-serif;
 }
-.home-block-menu button { color: #b34236; font: inherit; }
-.home-block-heading { user-select: none; -webkit-touch-callout: none; }
+[data-home-tasks] .live-task.task-disclosure summary .task-chevron { order: 1; margin: 0; }
+[data-home-tasks] .live-task.task-disclosure summary .task-check { order: 2; margin: 0; }
+[data-home-tasks] .live-task .task-details { padding-left: 0; }
+.home-block-dialog label { display: block; margin-top: 12px; }
 
 .calendar-subtitle { margin: 0; font: 400 12px/20px Manrope, system-ui, sans-serif; color: #55595f; }
 .calendar-subtitle [data-week-goal]:not(:focus) { font-size: 12px !important; }
@@ -468,4 +478,18 @@ select,
   color: #55595f;
   padding: 4px 10px;
   font: 600 12px/20px Manrope, system-ui, sans-serif;
+}
+
+.calendar-project-dots {
+  position: absolute;
+  left: 7px;
+  right: 5px;
+  top: calc(clamp(1px, (var(--app-content-height) - 360px) * .05, 6px) + 18px);
+  display: flex;
+  gap: 2px;
+}
+.calendar-project-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
 }

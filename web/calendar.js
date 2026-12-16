@@ -87,7 +87,13 @@
     heading
       .closest("[data-project-tasks]")
       .setAttribute("aria-label", "Задачи на " + dateText);
-    var tasks = window.planTasks || [];
+    var projectsByDate = new Map();
+    for (const task of window.planTasks || []) {
+      if (!task.date) continue;
+      if (!projectsByDate.has(task.date)) projectsByDate.set(task.date, new Set());
+      projectsByDate.get(task.date).add(task.project || "");
+    }
+    var colors = new Map(projects.map(project => [projectValue(project), project.color]));
     var offset = (month.getDay() + 6) % 7,
       start = new Date(month.getFullYear(), month.getMonth(), 1 - offset),
       frag = document.createDocumentFragment();
@@ -116,17 +122,18 @@
       if (date.getMonth() !== month.getMonth()) button.style.opacity = ".35";
       number.textContent = date.getDate();
       number.style.cssText =
-        "width:20px;text-align:center;font-size:14px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums";
+        "text-align:left;font-size:14px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums";
       button.appendChild(number);
-      if (
-        tasks.some(function (t) {
-          return t.date === key;
-        })
-      ) {
-        var dot = document.createElement("span");
-        dot.style.cssText =
-          "position:absolute;left:15px;top:calc(clamp(1px, (var(--app-content-height) - 360px) * .05, 6px) + 18px);width:4px;height:4px;border-radius:50%;background:currentColor";
-        button.appendChild(dot);
+      if (projectsByDate.has(key)) {
+        var dots = document.createElement("span");
+        dots.className = "calendar-project-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (const project of projectsByDate.get(key)) {
+          var dot = document.createElement("span");
+          dot.style.backgroundColor = colors.get(project) || "#c97052";
+          dots.appendChild(dot);
+        }
+        button.appendChild(dots);
       }
       frag.appendChild(button);
     }

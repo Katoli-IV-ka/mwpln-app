@@ -17,7 +17,7 @@
         const blocks = JSON.parse(planLocal.getItem(blocksKey) || "[]");
         const goal = planLocal.getItem(goalKey) || "";
         await assistantJSON("/local/import", "POST", {
-          blocks: Array.isArray(blocks) ? blocks.filter(name => typeof name === "string" && name.trim()).slice(0, 200) : [],
+          blocks: Array.isArray(blocks) ? blocks.filter(block => typeof block === "string" ? block.trim() : block?.name?.trim()).slice(0, 200) : [],
           goal: goal === "Добавить цель" ? "" : goal.slice(0, 1000),
           week: today(),
         });

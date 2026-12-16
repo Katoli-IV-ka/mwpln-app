@@ -3,6 +3,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
+from pydantic import BaseModel, Field
+
 from backend.auth import owner
 from . import repository
 from backend import shared_planner as shared
@@ -19,6 +21,22 @@ def list_tasks(request: Request, user: Owner):
             shared.ensure_user(conn, user)
             return shared.tasks(conn, user)
     return repository.list_tasks(request.app.state.engine, user)
+
+
+class MoveHomeBlock(BaseModel):
+    old: str = Field(min_length=1, max_length=60)
+    name: str = Field(max_length=60)
+
+
+@router.post("/home-block", status_code=204)
+def move_home_block(request: Request, user: Owner, payload: MoveHomeBlock):
+    if request.app.state.assistant is not None:
+        raise HTTPException(409, "Обновите список блоков")
+    tasks = repository.tasks
+    with request.app.state.engine.begin() as conn:
+        conn.execute(tasks.update().where(tasks.c.owner == user, tasks.c.homeBlock == payload.old)
+                     .values(homeBlock=payload.name, version=tasks.c.version + 1))
+    return Response(status_code=204)
 
 
 @router.put("/{task_id}")

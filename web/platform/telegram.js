@@ -159,3 +159,57 @@
     updateBack();
   }
 })();
+
+window.planDate = (date) =>
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+// A tap on the backdrop after typing should only dismiss the keyboard.
+(() => {
+  const panels =
+    ".habit-view-overlay,.habit-add-panel,.project-add-panel,.home-block-overlay,.composer-popover";
+  const dirty = new WeakSet();
+  let protectedPanel;
+  document.addEventListener(
+    "input",
+    (event) => {
+      if (
+        event.target.closest(panels) &&
+        event.target.matches(
+          "textarea, input:not([type=checkbox]), [contenteditable]",
+        )
+      )
+        dirty.add(event.target);
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      protectedPanel = null;
+      const field = document.activeElement;
+      const panel = field?.closest(panels);
+      if (!panel || field.contains(event.target) || !dirty.has(field)) return;
+      dirty.delete(field);
+      if (event.target === panel) {
+        protectedPanel = panel;
+        event.preventDefault();
+      }
+      field.blur();
+    },
+    true,
+  );
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.target === protectedPanel) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+      }
+      protectedPanel = null;
+    },
+    true,
+  );
+})();
