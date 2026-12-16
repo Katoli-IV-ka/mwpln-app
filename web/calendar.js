@@ -1,52 +1,78 @@
-(function () {
-  var storageKey = "assistant-bot-week-goal";
-  function init() {
-    var goal = document.querySelector("[data-week-goal]");
-    if (!goal || goal.dataset.ready) return false;
-    goal.dataset.ready = "true";
+(() => {
+  const storageKey = "assistant-bot-week-goal";
+  const emptyLabel = "Добавить цель";
+  const button = document.querySelector("[data-week-goal]");
+  const overlay = document.querySelector("[data-week-goal-overlay]");
+  const form = overlay.querySelector("form");
+  const field = form.elements.goal;
+  const save = form.querySelector('[type="submit"]');
+  const error = form.querySelector("[data-week-goal-error]");
+  let goal = "";
+  let saving = false;
+
+  function setGoal(value) {
+    goal = value === emptyLabel ? "" : value;
+    button.textContent = goal || emptyLabel;
+  }
+
+  try { setGoal(planLocal.getItem(storageKey) || ""); } catch {}
+  let edited = false;
+  const initial = sharedPlannerLocal().then(data => {
+    if (data) {
+      setGoal(data.goal);
+      if (!overlay.hidden && !edited) field.value = goal;
+    }
+    return { shared: Boolean(data) };
+  }).catch(error => ({ error }));
+
+  function close() {
+    if (saving) return;
+    overlay.hidden = true;
+    button.focus({ preventScroll: true });
+  }
+
+  button.onclick = () => {
+    field.value = goal;
+    edited = false;
+    error.hidden = true;
+    overlay.hidden = false;
+    field.focus();
+  };
+  field.oninput = () => { edited = true; };
+  overlay.onclick = event => {
+    if (event.target === overlay || event.target.closest("[data-week-goal-cancel]")) close();
+  };
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !overlay.hidden) close();
+  });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (saving) return;
+    const value = field.value.trim();
+    saving = save.disabled = true;
+    error.hidden = true;
     try {
-      var saved = window.planLocal.getItem(storageKey);
-      if (saved !== null) goal.textContent = saved;
-    } catch (e) {}
-    let serverGoal = false;
-    let changed = false;
-    goal.addEventListener("input", () => { changed = true; });
-    sharedPlannerLocal().then(data => {
-      if (!data) return;
-      serverGoal = true;
-      if (!changed && document.activeElement !== goal)
-        goal.textContent = data.goal || "Добавить цель";
-    }).catch(error => status(error.message));
-    goal.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        goal.blur();
+      const connection = await initial;
+      if (connection.error) {
+        // Retry discovery if the first attempt failed while opening the calendar.
+        connection.shared = Boolean(await sharedPlannerLocal());
+        delete connection.error;
       }
-    });
-    goal.addEventListener("blur", async function () {
-      if (!changed) return;
-      var value = goal.textContent.trim();
-      goal.textContent = value || "Добавить цель";
-      try {
-        if (serverGoal) {
-          await assistantJSON("/goal/" + planDate(new Date()), "PUT", { goal: value });
-        } else {
-          window.planLocal.setItem(storageKey, goal.textContent);
-        }
-        changed = false;
-      } catch (error) { status(error.message); }
-    });
-    return true;
-  }
-  if (!init()) {
-    var observer = new MutationObserver(function () {
-      if (init()) observer.disconnect();
-    });
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  }
+      if (connection.shared) {
+        await assistantJSON("/goal/" + planDate(new Date()), "PUT", { goal: value });
+      } else {
+        planLocal.setItem(storageKey, value);
+      }
+      setGoal(value);
+      saving = false;
+      close();
+    } catch (failure) {
+      error.textContent = failure.message;
+      error.hidden = false;
+    } finally {
+      saving = save.disabled = false;
+    }
+  };
 })();
 
 (function () {
@@ -54,6 +80,9 @@
     selected = new Date(today.getFullYear(), today.getMonth(), today.getDate()),
     month = new Date(today.getFullYear(), today.getMonth(), 1),
     ready = false;
+  let renderedMonth;
+  let renderedSelection;
+  let previousColors = new Map();
   function iso(d) {
     return (
       d.getFullYear() +
@@ -137,8 +166,35 @@
       }
       frag.appendChild(button);
     }
+    const calendarMonth = month.getFullYear() * 12 + month.getMonth();
+    const direction = renderedMonth === undefined ? 0 : Math.sign(calendarMonth - renderedMonth);
+    const visibleDate = iso(selected);
+    const focusDate = document.activeElement?.dataset.calendarDate;
     grid.replaceChildren(frag);
-    window.calendarSelectedDate = iso(selected);
+    if (focusDate === visibleDate)
+      grid.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    if (renderedMonth === undefined || direction) {
+      planMotion.enter(grid, { x: direction * 9, y: direction ? 0 : 4 });
+    } else {
+      if (renderedSelection !== visibleDate)
+        planMotion.animate(grid.querySelector('[aria-pressed="true"]'), [
+          { scale: .96 }, { scale: 1 },
+        ], "feedback");
+      for (const cell of grid.querySelectorAll("[data-calendar-date]")) {
+        const dotSet = cell.querySelector(".calendar-project-dots");
+        if (!dotSet) continue;
+        const next = [...dotSet.children].map(dot => dot.style.backgroundColor).join("|");
+        if (next !== previousColors.get(cell.dataset.calendarDate))
+          planMotion.enter(dotSet, { y: 2, timing: "feedback" });
+      }
+    }
+    previousColors = new Map([...grid.querySelectorAll(".calendar-project-dots")].map(dots => [
+      dots.parentElement.dataset.calendarDate,
+      [...dots.children].map(dot => dot.style.backgroundColor).join("|"),
+    ]));
+    renderedMonth = calendarMonth;
+    renderedSelection = visibleDate;
+    window.calendarSelectedDate = visibleDate;
     document.dispatchEvent(new CustomEvent("calendar-date-change"));
     return true;
   }

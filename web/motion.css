@@ -1,0 +1,168 @@
+:root {
+  --motion-press: 110ms;
+  --motion-feedback: 150ms;
+  --motion-content: 210ms;
+  --motion-panel: 260ms;
+  --motion-chart: 390ms;
+  --motion-out: cubic-bezier(.2, .7, .25, 1);
+  --motion-in: cubic-bezier(.35, 0, .65, .55);
+}
+
+/* Independent scale keeps the existing icon transforms and layout intact. */
+:is(button, .od-nav a, .assistant-link, summary, .day-move-dialog select) {
+  transition: scale var(--motion-press) var(--motion-out),
+              opacity var(--motion-feedback) var(--motion-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(button:not(:disabled), .od-nav a, .assistant-link, summary):hover {
+    scale: 1.035;
+  }
+  :is(.heatmap-cell, .calendar-project-dots):hover { scale: 1; }
+}
+:is(button:not(:disabled), .od-nav a, .assistant-link, summary):active,
+[role="checkbox"]:active {
+  scale: .95;
+}
+:is([data-calendar-date], [data-home-date], .heatmap-cell):active { scale: .98; }
+button:disabled:not(.heatmap-cell) { opacity: .48; }
+
+:is(.task-check, .habit-check) svg {
+  transition: opacity var(--motion-feedback) var(--motion-out),
+              transform var(--motion-feedback) var(--motion-out);
+}
+.habit-setting-check input::after {
+  transition: transform var(--motion-content) var(--motion-out);
+}
+
+:is(.composer-popover, .period-popover, .project-add-panel,
+    .project-settings-overlay, .habit-add-panel, .habit-view-overlay,
+    .home-block-overlay, .task-edit-overlay, .heatmap-popover) {
+  opacity: 1;
+}
+:is(.composer-popover, .period-popover, .project-add-panel,
+    .project-settings-overlay, .habit-add-panel, .habit-view-overlay,
+    .home-block-overlay, .task-edit-overlay, .heatmap-popover)[hidden] {
+  opacity: 0;
+  pointer-events: none;
+  interactivity: inert;
+}
+
+@supports (transition-behavior: allow-discrete) {
+  :is(.composer-popover, .period-popover, .project-add-panel,
+      .project-settings-overlay, .habit-add-panel, .habit-view-overlay,
+      .home-block-overlay, .task-edit-overlay, .heatmap-popover) {
+    transition: opacity var(--motion-panel) var(--motion-out),
+                display var(--motion-panel) allow-discrete;
+  }
+  :is(.composer-popover, .period-popover, .project-add-panel,
+      .project-settings-overlay, .habit-add-panel, .habit-view-overlay,
+      .home-block-overlay, .task-edit-overlay, .heatmap-popover)[hidden] {
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: var(--motion-in);
+  }
+  @starting-style {
+    :is(.composer-popover, .period-popover, .project-add-panel,
+        .project-settings-overlay, .habit-add-panel, .habit-view-overlay,
+        .home-block-overlay, .task-edit-overlay, .heatmap-popover):not([hidden]) {
+      opacity: 0;
+    }
+  }
+
+  :is(.composer-options, .composer-mic, .composer-send, .composer-footer,
+      .habit-view-actions > button,
+      .task-details-meta > button, .assistant-link, .save-status, .period-empty) {
+    transition: scale var(--motion-press) var(--motion-out),
+                opacity var(--motion-feedback) var(--motion-out),
+                display var(--motion-feedback) allow-discrete;
+  }
+  :is(.composer-options, .composer-mic, .composer-send, .composer-footer,
+      .habit-view-actions > button,
+      .task-details-meta > button, .assistant-link, .save-status, .period-empty)[hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @starting-style {
+    :is(.composer-options, .composer-mic, .composer-send, .composer-footer,
+        .habit-view-actions > button,
+        .task-details-meta > button, .assistant-link, .save-status, .period-empty):not([hidden]) {
+      opacity: 0;
+    }
+  }
+
+  dialog.day-move-dialog {
+    opacity: 0;
+    transform: translateY(7px) scale(.985);
+    transition: opacity var(--motion-feedback) var(--motion-out),
+                transform var(--motion-content) var(--motion-out),
+                display var(--motion-content) allow-discrete,
+                overlay var(--motion-content) allow-discrete;
+  }
+  dialog.day-move-dialog[open] { opacity: 1; transform: none; }
+  dialog.day-move-dialog:not([open]) { pointer-events: none; interactivity: inert; }
+  dialog.day-move-dialog::backdrop {
+    opacity: 0;
+    transition: opacity var(--motion-content) var(--motion-out),
+                display var(--motion-content) allow-discrete,
+                overlay var(--motion-content) allow-discrete;
+  }
+  dialog.day-move-dialog[open]::backdrop { opacity: 1; }
+  dialog.day-move-dialog:not([open])::backdrop { pointer-events: none; }
+  @starting-style {
+    dialog.day-move-dialog[open] { opacity: 0; transform: translateY(7px) scale(.985); }
+    dialog.day-move-dialog[open]::backdrop { opacity: 0; }
+  }
+}
+
+.motion-ghost-layer { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
+.motion-ghost { position: absolute; pointer-events: none; }
+.motion-chart-viewport { position: relative; overflow: hidden; }
+.motion-chart-reveal { overflow: hidden; }
+.motion-chart-viewport .motion-chart-previous {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+[data-chart-cursor] {
+  transition: transform var(--motion-content) var(--motion-out);
+}
+.motion-counter { font-variant-numeric: tabular-nums; }
+.heatmap-bars span {
+  height: 100%;
+  transform: scaleY(var(--bar-scale, .0625));
+  transform-origin: center bottom;
+  transition: transform var(--motion-chart) var(--motion-out);
+}
+@starting-style {
+  .heatmap-bars span { transform: scaleY(.0625); }
+}
+
+@keyframes motion-details-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@supports selector(details::details-content) {
+  details::details-content {
+    opacity: 0;
+    transition: opacity var(--motion-feedback) var(--motion-out),
+                transform var(--motion-content) var(--motion-out),
+                content-visibility var(--motion-content) allow-discrete;
+  }
+  details[open]::details-content { opacity: 1; }
+  details:not(.project-color-picker):not([open])::details-content { transform: translateY(-4px); }
+  details:not([open])::details-content { pointer-events: none; }
+}
+@supports not selector(details::details-content) {
+  details[open]:not(.project-color-picker) > :not(summary) {
+    animation: motion-details-in var(--motion-content) var(--motion-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  details::details-content { transition: none !important; }
+  :is(button, .od-nav a, .assistant-link, summary):is(:hover, :active) { scale: none; }
+}

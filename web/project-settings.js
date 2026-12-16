@@ -39,10 +39,11 @@ function selectProject(id) {
 
   function renderList() {
     const counts = projectCounts();
-    list.replaceChildren(
+    planMotion.rows(list, "[data-settings-project]", row => row.dataset.settingsProject, () => list.replaceChildren(
       ...projects.map((project) => {
         const row = document.createElement("div");
         row.className = "project-settings-row";
+        row.dataset.settingsProject = project.id;
         const count = counts.get(projectValue(project)) || 0;
         const select = projectRow(project, count);
         select.className = "project-settings-select";
@@ -51,7 +52,7 @@ function selectProject(id) {
           "Показать задачи проекта " + project.name + ", задач: " + count,
         );
         select.onclick = () => {
-          panel.hidden = true;
+          closePanel(false);
           selectProject(project.id);
           document.querySelector("[data-project-heading-toggle]").focus();
         };
@@ -65,7 +66,7 @@ function selectProject(id) {
         row.append(select, edit);
         return row;
       }),
-    );
+    ));
   }
 
   document.addEventListener("projects-loaded", () => {
@@ -98,16 +99,20 @@ function selectProject(id) {
   document.addEventListener("tasks-loaded", () => {
     if (!panel.hidden) renderList();
   });
-  trigger.onclick = () => {
+  function openPanel(focus = close) {
     renderList();
     panel.hidden = false;
-    close.focus({ preventScroll: true });
+    trigger.setAttribute("aria-expanded", "true");
+    focus.focus({ preventScroll: true });
     panel.querySelector(".project-settings-dialog").scrollTop = 0;
-  };
-  close.onclick = () => {
+  }
+  function closePanel(restoreFocus = true) {
     panel.hidden = true;
-    trigger.focus();
-  };
+    trigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) trigger.focus();
+  }
+  trigger.onclick = () => openPanel();
+  close.onclick = () => closePanel();
   panel.onclick = (event) => {
     if (event.target === panel) close.click();
   };
@@ -171,7 +176,7 @@ function selectProject(id) {
   function openForm(project) {
     editing = project;
     version = projectVersion;
-    panel.hidden = true;
+    closePanel(false);
     form.reset();
     fields.name.value = project?.name || "";
     fields.description.value = project?.description || "";
@@ -186,7 +191,6 @@ function selectProject(id) {
       : "Добавить проект";
     error.hidden = true;
     form.hidden = false;
-    add.setAttribute("aria-expanded", "true");
     resizeDescription();
     fields.name.focus();
   }
@@ -194,9 +198,7 @@ function selectProject(id) {
     if (form.inert) return;
     picker.open = false;
     form.hidden = true;
-    add.setAttribute("aria-expanded", "false");
-    if (editing) trigger.click();
-    else add.focus();
+    openPanel(editing ? close : add);
   }
   add.onclick = () => openForm(null);
   form.querySelector("[data-project-cancel]").onclick = dismiss;
@@ -214,7 +216,7 @@ function selectProject(id) {
   });
 
   async function save(deleting) {
-    if (form.inert) return;
+    if (form.inert || (deleting && (!editing || editing.id === "inbox"))) return;
     const project = {
       name: fields.name.value.trim(),
       description: fields.description.value.trim(),
@@ -253,6 +255,7 @@ function selectProject(id) {
     save(false);
   };
   remove.onclick = () => {
+    if (!editing || editing.id === "inbox") return;
     if (
       confirm(
         "Удалить проект «" +

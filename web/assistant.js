@@ -152,6 +152,7 @@
         };
         card.querySelector("form")?.remove();
         card.append(editor);
+        planMotion.enter(editor, { y: 5 });
         title.focus();
       }
       if (item.status === "deletion_pending") {
@@ -359,11 +360,15 @@
         else if (view === "settings") showSettings(data);
         else showRecords(data, view);
       }
-      if (version === loadVersion) message("");
+      if (version === loadVersion) {
+        planMotion.enter(panel, { y: 6 });
+        message("");
+      }
     } catch (error) {
       if (version !== loadVersion) return;
       message(error.status === 404 ? "Ассистент пока недоступен." : error.message);
       panel.append(button("Повторить", refresh));
+      planMotion.enter(panel, { y: 4 });
     }
   }
 

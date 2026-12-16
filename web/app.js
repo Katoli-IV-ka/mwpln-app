@@ -119,9 +119,9 @@ async function loadTasks() {
   }
 }
 
-function notifyTasks() {
+function notifyTasks(removed) {
   document.dispatchEvent(new Event("tasks-loaded"));
-  drawTasks();
+  drawTasks(removed);
 }
 
 async function persist(id, version, values) {
@@ -146,13 +146,19 @@ function failure(error) {
 }
 
 function editable(task) {
-  const { id, version, completedAt, ...fields } = task;
+  const { id, version, completedAt, dayOrder, ...fields } = task;
   return fields;
 }
 
-function drawTasks() {
+function drawTasks(removed) {
   const list = document.querySelector("[data-added-tasks]");
   if (!list) return;
+  const root = list.closest("[data-home-tasks]") || list;
+  planMotion.rows(root, "[data-task-row-id]", row => row.dataset.taskRowId,
+    () => renderTasks(list), { removed: typeof removed === "string" ? removed : null });
+}
+
+function renderTasks(list) {
   list.replaceChildren();
   document
     .querySelectorAll("[data-home-block-added]")
@@ -168,9 +174,12 @@ function drawTasks() {
       task.completed === showCompletedTasks
     );
   });
+  if (home) tasks.sort((a, b) => (a.dayOrder ?? Infinity) - (b.dayOrder ?? Infinity));
   for (const task of tasks) {
     const row = document.createElement("details");
     row.className = "task-disclosure live-task";
+    row.dataset.taskRowId = task.id;
+    if (home) row.dataset.dayTask = task.id;
     row.dataset.completed = String(task.completed);
     row.open = openTasks.has(task.id);
     row.addEventListener("toggle", () => {
@@ -254,7 +263,7 @@ function drawTasks() {
     dateButton.type = "button";
     dateButton.dataset.taskEdit = "date";
     dateButton.textContent =
-      (task.date ? task.date.split("-").reverse().join(".") : "Дата") +
+      formatTaskDate(task.date) +
       (task.time
         ? " " + task.time + (task.timeEnd ? "–" + task.timeEnd : "")
         : "");
@@ -332,6 +341,13 @@ function drawTasks() {
     }
     meta.append(descriptionButton, deleteButton);
     detail.append(description, meta);
+    if (home) {
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "day-task-handle";
+      handle.setAttribute("aria-label", "Переместить задачу «" + task.text + "»");
+      summary.append(handle);
+    }
     row.append(summary, detail);
     const block =
       home &&
@@ -365,7 +381,7 @@ function deleteTask(id) {
       window.planTasks = planTasks.filter((item) => item.id !== id);
       openTasks.delete(id);
       status("");
-      notifyTasks();
+      notifyTasks(id);
     } catch (error) {
       failure(error);
       if (error.status === 409) await loadTasks();
@@ -398,6 +414,19 @@ function updateTask(id, changes) {
   });
 }
 
+function defaultTaskDate() {
+  if (document.querySelector("[data-home-tasks]"))
+    return window.homeSelectedDate || planDate(new Date());
+  return window.calendarSelectedDate || "";
+}
+
+function formatTaskDate(value) {
+  if (!value) return "Дата";
+  const [, month, day] = value.split("-").map(Number);
+  const shortMonths = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+  return day + " " + shortMonths[month - 1];
+}
+
 let draftId;
 let saving = false;
 composer.elements.task.maxLength = 1000;
@@ -408,12 +437,7 @@ composer.addEventListener("submit", async (event) => {
   const values = {
     text: fields.task.value.trim(),
     project: fields.project.value,
-    date:
-      fields.date.value ||
-      window.calendarSelectedDate ||
-      (document.querySelector("[data-home-tasks]")
-        ? window.homeSelectedDate
-        : ""),
+    date: fields.date.value || defaultTaskDate(),
     time: fields.time.value,
     timeEnd: fields.timeEnd.value,
     homeBlock: composer.dataset.homeBlock || "",

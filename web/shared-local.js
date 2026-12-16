@@ -11,19 +11,24 @@
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  window.sharedPlannerLocal = async function () {
+  window.sharedPlannerLocal = async function (day = today()) {
     try {
       if (shared !== false && !planLocal.getItem(importKey)) {
-        const blocks = JSON.parse(planLocal.getItem(blocksKey) || "[]");
+        const current = today();
+        const dates = JSON.parse(planLocal.getItem(blocksKey + ":days") || "[]");
         const goal = planLocal.getItem(goalKey) || "";
-        await assistantJSON("/local/import", "POST", {
-          blocks: Array.isArray(blocks) ? blocks.filter(block => typeof block === "string" ? block.trim() : block?.name?.trim()).slice(0, 200) : [],
-          goal: goal === "Добавить цель" ? "" : goal.slice(0, 1000),
-          week: today(),
-        });
+        for (const date of new Set([current, ...dates])) {
+          const blocks = JSON.parse(planLocal.getItem(blocksKey + ":" + date)
+            ?? (date === current ? planLocal.getItem(blocksKey) : null) ?? "[]");
+          await assistantJSON("/local/import", "POST", {
+            blocks: Array.isArray(blocks) ? blocks.filter(block => typeof block === "string" ? block.trim() : block?.name?.trim()).slice(0, 200) : [],
+            goal: date !== current || goal === "Добавить цель" ? "" : goal.slice(0, 1000),
+            week: date,
+          });
+        }
         planLocal.setItem(importKey, "1");
       }
-      if (shared !== false) return await assistantJSON("/local/" + today());
+      if (shared !== false) return await assistantJSON("/local/" + day);
     } catch (error) {
       if (error.status !== 404) throw error;
       shared = false;

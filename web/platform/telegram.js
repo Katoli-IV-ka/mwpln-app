@@ -125,12 +125,14 @@
       ["[data-project-form]:not([hidden])", "[data-project-cancel]"],
       ["[data-project-settings-panel]:not([hidden])", "[data-settings-close]"],
       [".habit-view-overlay:not([hidden])", "[data-view-cancel]"],
+      ["[data-habit-settings-panel]:not([hidden])", "[data-habit-settings-close]"],
       ["dialog[open]", null],
       [
         "[data-composer-date-panel]:not([hidden]), [data-composer-project-panel]:not([hidden])",
         "[data-composer-cancel]",
       ],
       ["[data-home-block-overlay]:not([hidden])", "[data-cancel-block]"],
+      ["[data-week-goal-overlay]:not([hidden])", "[data-week-goal-cancel]"],
       ["[data-period-panel]:not([hidden])", "[data-period-close]"],
       ["[data-habit-form]:not([hidden])", "[data-habit-cancel]"],
     ];

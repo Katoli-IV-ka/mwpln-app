@@ -52,10 +52,10 @@ def ensure_user(conn, user):
     rows(conn, """
         INSERT INTO assistant.tasks
           (user_id, web_id, version, title, description, project_id, due_date, scheduled_start,
-           scheduled_end, home_block, is_completed, completed_at, notion_dirty, notion_project_dirty)
+           scheduled_end, home_block, is_completed, completed_at, notion_dirty, notion_project_dirty, day_order)
         SELECT t.owner, CAST(t.id AS uuid), t.version, t.text, t.description, p.id,
                CAST(nullif(t.date, '') AS date), t.time, t."timeEnd", t."homeBlock", t.completed,
-               CAST(t.completed_at AS timestamptz), true, p.id IS NOT NULL
+               CAST(t.completed_at AS timestamptz), true, p.id IS NOT NULL, t.day_order
         FROM planner.tasks t LEFT JOIN assistant.projects p ON p.user_id = t.owner AND p.name = t.project
         WHERE t.owner = :user ORDER BY t.seq
         ON CONFLICT (user_id, web_id) DO NOTHING RETURNING id
@@ -83,7 +83,7 @@ TASKS = """
            CASE WHEN p.is_archived THEN '' ELSE coalesce(p.name, '') END AS project,
            coalesce(t.due_date::text, '') AS date, t.scheduled_start AS time,
            t.scheduled_end AS "timeEnd", t.home_block AS "homeBlock", t.is_completed AS completed,
-           t.completed_at AS "completedAt"
+           t.completed_at AS "completedAt", t.day_order AS "dayOrder"
     FROM assistant.tasks t LEFT JOIN assistant.projects p ON p.id = t.project_id
     WHERE t.user_id = :user AND NOT t.is_archived
 """
@@ -92,6 +92,8 @@ TASKS = """
 def present_task(row):
     task = dict(row)
     del task["internal_id"]
+    if task["dayOrder"] is None:
+        del task["dayOrder"]
     if task["completedAt"]:
         task["completedAt"] = task["completedAt"].isoformat()
     return task
@@ -135,6 +137,8 @@ def save_task(conn, user, key, version, payload):
         rows(conn, """
             UPDATE assistant.tasks SET title = :text, description = :description,
                 notion_project_dirty = notion_project_dirty OR project_id IS DISTINCT FROM :project_id,
+                day_order = CASE WHEN due_date IS DISTINCT FROM :date
+                    OR home_block IS DISTINCT FROM :homeBlock THEN NULL ELSE day_order END,
                 project_id = :project_id, due_date = :date, scheduled_start = :time,
                 scheduled_end = :timeEnd, home_block = :homeBlock, is_completed = :completed,
                 notion_dirty = true

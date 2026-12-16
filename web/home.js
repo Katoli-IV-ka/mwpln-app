@@ -72,14 +72,20 @@
   const create = document.querySelector("[data-create-block]");
   const key = "home-custom-blocks-v1";
   const normalize = blocks => blocks.map(block => typeof block === "string" ? { name: block, start: "" } : block);
-  let blocks = [];
+  const today = planDate(new Date());
+  let day = window.homeSelectedDate || today;
+  let blocks = readBlocks(day);
   let shared = false;
   let press, menu, dialog, editing, saving;
-  try {
-    const saved = JSON.parse(planLocal.getItem(key) || "[]");
-    if (Array.isArray(saved)) blocks = normalize(saved);
-  } catch {}
-  const blockPath = name => "/blocks?name=" + encodeURIComponent(name);
+  let generation = 0;
+  function readBlocks(date) {
+    try {
+      const stored = planLocal.getItem(key + ":" + date);
+      const saved = JSON.parse(stored ?? (date === today ? planLocal.getItem(key) : null) ?? "[]");
+      return Array.isArray(saved) ? normalize(saved) : [];
+    } catch { return []; }
+  }
+  const blockPath = (date, name) => "/blocks?" + new URLSearchParams(name ? { day: date, name } : { day: date });
   const button = (label, action) => {
     const element = document.createElement("button");
     element.type = "button";
@@ -90,7 +96,11 @@
 
   function render() {
     closeMenu();
-    root.querySelectorAll("[data-block-name]").forEach(section => section.remove());
+    const previous = new Set();
+    root.querySelectorAll("[data-block-name]").forEach(section => {
+      previous.add(section.dataset.blockName);
+      section.remove();
+    });
     for (const block of blocks) {
       const section = document.createElement("section");
       section.dataset.blockName = block.name;
@@ -114,6 +124,7 @@
       head.append(label, plus);
       section.append(head);
       root.append(section);
+      if (!previous.has(block.name)) planMotion.enter(head, { y: 4 });
     }
     document.dispatchEvent(new CustomEvent("home-date-change"));
   }
@@ -126,7 +137,10 @@
   function closeMenu() {
     if (!menu) return;
     const head = menu.parentElement;
-    head.querySelector('[aria-label="Добавить в блок"]').hidden = false;
+    const plus = head.querySelector('[aria-label="Добавить в блок"]');
+    plus.hidden = false;
+    planMotion.enter(plus, { y: 2, timing: "feedback" });
+    planMotion.exit(menu);
     menu.remove();
     menu = null;
   }
@@ -136,7 +150,9 @@
     closeMenu();
     const block = blocks.find(block => block.name === head.closest("section").dataset.blockName);
     if (!block) return;
-    head.querySelector('[aria-label="Добавить в блок"]').hidden = true;
+    const plus = head.querySelector('[aria-label="Добавить в блок"]');
+    planMotion.exit(plus);
+    plus.hidden = true;
     menu = document.createElement("div");
     menu.className = "home-block-menu";
     menu.setAttribute("role", "group");
@@ -145,13 +161,18 @@
     const remove = button("Удалить", async () => {
       if (saving) return;
       saving = true;
+      const date = day;
+      const current = blocks;
       try {
-        if (shared) await assistantJSON(blockPath(block.name), "DELETE");
-        else await moveTasks(block.name, "");
-        if (composer.dataset.homeBlock === block.name) delete composer.dataset.homeBlock;
-        blocks = blocks.filter(item => item !== block);
-        saveLocal();
-        render();
+        if (shared) await assistantJSON(blockPath(date, block.name), "DELETE");
+        else await moveTasks(date, block.name, "");
+        const remaining = current.filter(item => item !== block);
+        saveLocal(date, remaining);
+        if (date === day) {
+          if (composer.dataset.homeBlock === block.name) delete composer.dataset.homeBlock;
+          blocks = remaining;
+          render();
+        }
         await loadTasks();
         create.focus();
       } catch (error) {
@@ -163,18 +184,22 @@
     remove.className = "home-block-delete";
     menu.append(edit, remove);
     head.append(menu);
+    planMotion.enter(menu, { x: 5, y: 0, timing: "feedback" });
     edit.focus({ preventScroll: true });
   }
 
-  function saveLocal() {
-    if (!shared) planLocal.setItem(key, JSON.stringify(blocks));
+  function saveLocal(date, entries) {
+    if (shared) return;
+    planLocal.setItem(key + ":" + date, JSON.stringify(entries));
+    const dates = JSON.parse(planLocal.getItem(key + ":days") || "[]");
+    planLocal.setItem(key + ":days", JSON.stringify([...new Set([...dates, date])]));
   }
 
-  function moveTasks(old, name) {
+  function moveTasks(date, old, name) {
     return planRequest("/api/tasks/home-block", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ old, name }),
+      body: JSON.stringify({ day: date, old, name }),
     });
   }
 
@@ -222,18 +247,20 @@
       field.reportValidity();
       return;
     }
+    const date = day;
+    const current = blocks;
     const previous = editing?.name;
     const renamed = previous && previous !== name;
     saving = true;
     form.querySelector('button[type="submit"]').disabled = true;
     try {
-      if (shared) await assistantJSON(previous ? blockPath(previous) : "/blocks", previous ? "PUT" : "POST", { name, start });
-      else if (renamed) await moveTasks(previous, name);
+      if (shared) await assistantJSON(blockPath(date, previous), previous ? "PUT" : "POST", { name, start });
+      else if (renamed) await moveTasks(date, previous, name);
       if (renamed && composer.dataset.homeBlock === previous) composer.dataset.homeBlock = name;
       if (editing) Object.assign(editing, { name, start });
-      else blocks.push({ name, start });
-      saveLocal();
-      render();
+      else current.push({ name, start });
+      saveLocal(date, current);
+      if (date === day) render();
       if (renamed) await loadTasks();
       saving = false;
       hideDialog();
@@ -284,9 +311,10 @@
   });
 
   async function refreshBlocks() {
+    const requested = ++generation;
     try {
-      const data = await sharedPlannerLocal();
-      if (!data) return;
+      const data = await sharedPlannerLocal(day);
+      if (!data || requested !== generation) return;
       shared = true;
       blocks = normalize(data.blocks);
       document.querySelector(".assistant-link").hidden = false;
@@ -295,6 +323,14 @@
       status(error.message, refreshBlocks);
     }
   }
+  document.addEventListener("home-date-change", () => {
+    if (day === window.homeSelectedDate) return;
+    day = window.homeSelectedDate;
+    delete composer.dataset.homeBlock;
+    blocks = shared ? [] : readBlocks(day);
+    render();
+    refreshBlocks();
+  });
   render();
   refreshBlocks();
   window.addEventListener("pageshow", event => { if (event.persisted) refreshBlocks(); });

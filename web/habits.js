@@ -28,6 +28,7 @@
     });
     return true;
   }
+  document.addEventListener("habit-day-change", init);
   if (!init()) {
     var observer = new MutationObserver(function () {
       if (init()) observer.disconnect();
@@ -184,6 +185,7 @@
         partial;
       tip.replaceChildren(heading, detail, totals);
       tip.hidden = false;
+      planMotion.animate(cell, [{ scale: .91 }, { scale: 1 }], "feedback");
       var bounds = chart.getBoundingClientRect(),
         target = cell.getBoundingClientRect(),
         x = target.left - bounds.left + target.width / 2 - tip.offsetWidth / 2;
@@ -276,6 +278,11 @@
   let writing = false;
   let revision = 0;
   let renderedDay;
+  let midnightTimer;
+  const settingsTrigger = document.querySelector("[data-habit-settings]");
+  const settingsPanel = document.querySelector("[data-habit-settings-panel]");
+  const settingsList = settingsPanel.querySelector("[data-habit-settings-list]");
+  const settingsClose = settingsPanel.querySelector("[data-habit-settings-close]");
   const heading = document.querySelector(".habits-header");
   const notice = document.createElement("p");
   notice.setAttribute("role", "status");
@@ -342,6 +349,7 @@
   }
 
   async function loadHabits() {
+    if (renderedDay !== dayKey()) refresh();
     if (reading || writing) return;
     const requestedRevision = revision;
     reading = true;
@@ -435,6 +443,7 @@
     box.type = "button";
     box.className = "habit-check";
     const checked = !!item.marks[dayKey()];
+    article.dataset.completed = String(checked);
     box.setAttribute("role", "checkbox");
     box.setAttribute("aria-checked", String(checked));
     box.setAttribute("aria-label", "Отметить выполненным");
@@ -469,8 +478,6 @@
     arrow.type = "button";
     arrow.setAttribute("aria-label", "Редактировать привычку");
     arrow.dataset.habitEdit = "";
-    arrow.style.cssText =
-      "width:32px;height:32px;border-radius:9999px;background:#fff;border:1px solid rgba(20,20,20,.1);display:flex;align-items:center;justify-content:center";
     arrow.innerHTML =
       '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8.5 2.5L11.5 5.5M2 12L5.5 11L12 4.5L9.5 2L3 8.5L2 12Z" stroke-width="1.28333" stroke-linecap="round" stroke-linejoin="round" stroke="#9A958C"/></svg>';
     head.append(heading, arrow);
@@ -488,13 +495,6 @@
       : item.weeklyCount !== 7
         ? item.weeklyCount + " раз в неделю"
         : "Каждый день";
-    var status = document.createElement("p");
-    status.style.cssText =
-      "margin:0;font-size:12px;line-height:18px;font-weight:400;color:rgba(20,20,20,.7)";
-    status.textContent =
-      box.getAttribute("aria-checked") === "true"
-        ? "Сегодня: выполнено"
-        : "Сегодня: не отмечено";
     info.appendChild(sub);
     if (item.description) {
       var description = document.createElement("p");
@@ -502,8 +502,6 @@
       description.textContent = item.description;
       info.appendChild(description);
     }
-    status.dataset.habitStatus = "";
-    info.appendChild(status);
     var chart = document.createElement("div");
     chart.className = "habit-trend";
     chart.setAttribute("role", "img");
@@ -513,10 +511,11 @@
       item.name +
         ": прогноз, предыдущая неделя без данных; вертикальная линия — сегодня",
     );
+    chart.classList.add("motion-chart-viewport");
     chart.innerHTML =
-      '<svg viewBox="0 0 114 40" aria-hidden="true"><path class="trend-guide" d="M' +
+      '<div class="motion-chart-reveal"><svg viewBox="0 0 114 40" aria-hidden="true"><path class="trend-guide" d="M' +
       todayX +
-      ' 3V37"/><path class="trend-previous" d="M2 36H112" opacity=".45"/><path class="trend-forecast" d="M2 36 C30 34 56 29 78 23 S100 17 112 14"/></svg>';
+      ' 3V37"/><path class="trend-previous" d="M2 36H112" opacity=".45"/><path class="trend-forecast" d="M2 36 C30 34 56 29 78 23 S100 17 112 14"/></svg></div>';
     body.append(info, chart);
     article.append(head, body);
     list.appendChild(article);
@@ -538,7 +537,6 @@
     label.textContent = item.name;
     label.setAttribute("aria-label", item.name);
     grid.append(row, label);
-    updateBars(grid);
   }
   function updateBars(grid) {
     var rows = grid.querySelectorAll(".heatmap-cells"),
@@ -550,33 +548,76 @@
           color = cell.style.getPropertyValue("--cell-color").trim();
         total += color === "#e9bc8e" ? 1 : color === "#f5e4d3" ? 0.5 : 0;
       });
-      bar.style.setProperty(
-        "--bar-height",
-        Math.round((total / rows.length) * 100) + "%",
-      );
+      const scale = Math.max(.0625, rows.length ? total / rows.length : 0);
+      if (bar.style.getPropertyValue("--bar-scale") !== String(scale))
+        bar.style.setProperty("--bar-scale", scale);
     });
   }
-  document.addEventListener("click", function (e) {
-    var toggle = e.target.closest("[data-habit-add]"),
-      cancel = e.target.closest("[data-habit-cancel]"),
-      form = document.querySelector("[data-habit-form]");
-    if (!form || writing) return;
-    if (toggle) {
-      form.hidden = !form.hidden;
-      toggle.setAttribute("aria-expanded", String(!form.hidden));
-      if (!form.hidden) form.elements.name.focus();
-    } else if (
-      cancel ||
-      (!form.hidden && (e.target === form || !form.contains(e.target)))
-    ) {
-      form.reset();
-      delete form.dataset.draftId;
-      form.querySelector("[role=alert]")?.remove();
-      form.elements.description.style.height = "";
-      form.hidden = true;
-      var b = document.querySelector("[data-habit-add]");
-      if (b) b.setAttribute("aria-expanded", "false");
+  function closeSettings(restoreFocus = true) {
+    settingsPanel.hidden = true;
+    settingsTrigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) settingsTrigger.focus();
+  }
+
+  function renderSettings() {
+    const rows = items.map(item => {
+      const row = document.createElement("div");
+      row.className = "project-settings-row";
+      const name = document.createElement("span");
+      name.textContent = item.name;
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "project-settings-edit";
+      edit.setAttribute("aria-label", "Редактировать привычку «" + item.name + "»");
+      edit.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 16.5l3.2-.7L16 6.5 13.5 4 4.2 13.3l-.7 3.2zM12.5 5l2.5 2.5"/></svg>';
+      edit.onclick = () => {
+        closeSettings(false);
+        openView(item, settingsTrigger);
+      };
+      row.append(name, edit);
+      return row;
+    });
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "Привычек пока нет.";
+      rows.push(empty);
     }
+    settingsList.replaceChildren(...rows);
+  }
+
+  settingsTrigger.onclick = () => {
+    renderSettings();
+    settingsPanel.hidden = false;
+    settingsTrigger.setAttribute("aria-expanded", "true");
+    settingsList.querySelector("button")?.focus();
+    if (!settingsPanel.contains(document.activeElement))
+      settingsPanel.querySelector("[data-habit-add]").focus();
+  };
+  settingsClose.onclick = () => closeSettings();
+  settingsPanel.addEventListener("click", event => {
+    if (event.target === settingsPanel) closeSettings();
+  });
+
+  const addForm = document.querySelector("[data-habit-form]");
+  settingsPanel.querySelector("[data-habit-add]").onclick = () => {
+    closeSettings(false);
+    addForm.hidden = false;
+    addForm.elements.name.focus();
+  };
+
+  function closeAddForm() {
+    addForm.reset();
+    delete addForm.dataset.draftId;
+    addForm.querySelector("[role=alert]")?.remove();
+    addForm.elements.description.style.height = "";
+    addForm.elements.description.style.overflowY = "";
+    addForm.hidden = true;
+    settingsTrigger.focus({ preventScroll: true });
+  }
+
+  addForm.addEventListener("click", event => {
+    if (!writing && (event.target === addForm || event.target.closest("[data-habit-cancel]")))
+      closeAddForm();
   });
 
   document.addEventListener("click", function (e) {
@@ -620,29 +661,12 @@
       !(await saveHabit(item, form, form.querySelector(".habit-add-actions")))
     )
       return;
-    delete form.dataset.draftId;
-    form.reset();
-    form.elements.description.style.height = "";
-    form.elements.description.style.overflowY = "";
-    form.hidden = true;
-    var b = document.querySelector("[data-habit-add]");
-    if (b) {
-      b.setAttribute("aria-expanded", "false");
-      b.focus();
-    }
+    closeAddForm();
   });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") {
-      var f = document.querySelector("[data-habit-form]");
-      if (f && !f.hidden) {
-        f.querySelector("[data-habit-cancel]").click();
-        var b = document.querySelector("[data-habit-add]");
-        if (b) {
-          b.setAttribute("aria-expanded", "false");
-          b.focus();
-        }
-      }
-    }
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || writing) return;
+    if (!addForm.hidden) closeAddForm();
+    else if (!settingsPanel.hidden) closeSettings();
   });
   const overlay = document.querySelector(".habit-view-overlay");
   const view = overlay.querySelector("form");
@@ -653,6 +677,7 @@
   const list = document.querySelector(".habit-list");
   const grid = document.querySelector(".heatmap-grid");
   let active;
+  let viewTrigger;
 
   function showError(anchor, text) {
     let error = anchor.parentNode.querySelector("[role=alert]");
@@ -663,8 +688,9 @@
     }
     error.textContent = text;
   }
-  function openView(item) {
+  function openView(item, trigger) {
     active = item;
+    viewTrigger = trigger;
     title.textContent = item.name;
     description.textContent = item.description || "";
     view.elements.weeklyCount.value = item.weeklyCount || 7;
@@ -684,23 +710,33 @@
       (el) => el.dataset.customHabit === active.id,
     );
     (
-      card?.querySelector('[data-habit-edit]') ||
-      document.querySelector("[data-habit-add]")
+      viewTrigger || card?.querySelector("[data-habit-edit]") || settingsTrigger
     ).focus({ preventScroll: true });
     active = null;
+    viewTrigger = null;
   }
   function refresh() {
-    renderedDay = dayKey();
+    const day = dayKey();
+    const changedDay = renderedDay !== day;
+    renderedDay = day;
+    if (changedDay) document.dispatchEvent(new Event("habit-day-change"));
+    if (!settingsPanel.hidden) renderSettings();
     const scroll = list.scrollTop;
-    list.replaceChildren();
-    grid.replaceChildren();
-    document.querySelector("[data-heatmap-popover]").hidden = true;
-    items.forEach(render);
-    if (!items.length)
-      document
-        .querySelectorAll(".heatmap-bars span")
-        .forEach((bar) => bar.style.setProperty("--bar-height", "0%"));
-    list.scrollTop = scroll;
+    const previous = new Set([...list.children].map(card => card.dataset.customHabit));
+    const removed = [...previous].find(id => !items.some(item => item.id === id));
+    planMotion.rows(list, "[data-custom-habit]", card => card.dataset.customHabit, () => {
+      list.replaceChildren();
+      grid.replaceChildren();
+      document.querySelector("[data-heatmap-popover]").hidden = true;
+      items.forEach(render);
+      updateBars(grid);
+      list.scrollTop = scroll;
+    }, { removed });
+    for (const card of list.children) {
+      if (!previous.has(card.dataset.customHabit))
+        planMotion.drawChart(card.querySelector(".habit-trend"));
+    }
+    if (changedDay || !previous.size) planMotion.enter(grid, { y: 3 });
   }
   list.addEventListener("click", (event) => {
     const card = event.target.closest("[data-custom-habit]");
@@ -805,13 +841,25 @@
     };
     if (await saveHabit(updated, view, actions)) closeView();
   };
-  window.addEventListener("pageshow", loadHabits);
-  window.addEventListener("focus", loadHabits);
+  function refreshAtMidnight() {
+    clearTimeout(midnightTimer);
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    midnightTimer = setTimeout(updateHabitsForToday, next.getTime() - Date.now() + 100);
+  }
+
+  function updateHabitsForToday() {
+    refreshAtMidnight();
+    loadHabits();
+  }
+
+  window.addEventListener("pageshow", updateHabitsForToday);
+  window.addEventListener("focus", updateHabitsForToday);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") loadHabits();
+    if (document.visibilityState === "visible") updateHabitsForToday();
   });
   setInterval(() => {
     if (document.visibilityState === "visible") loadHabits();
   }, 20000);
-  loadHabits();
+  updateHabitsForToday();
 })();

@@ -216,15 +216,44 @@ class AssistantIntegration(unittest.TestCase):
     def test_day_block_start_and_rename_keep_tasks_attached(self):
         os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
         with self.client() as app:
-            self.assertEqual(app.post("/api/assistant/blocks",
+            self.assertEqual(app.post("/api/assistant/blocks", params={"day": "2026-12-16"},
                                       json={"name": "Утро", "start": "09:30"}).status_code, 200)
             task = app.put("/api/tasks/" + str(uuid4()),
-                           json={"text": "План", "homeBlock": "Утро"},
+                           json={"text": "План", "homeBlock": "Утро", "date": "2026-12-16"},
                            headers={"X-Task-Version": "0"})
             self.assertEqual(task.status_code, 200)
-            changed = app.put("/api/assistant/blocks", params={"name": "Утро"},
+            self.assertEqual(app.post("/api/assistant/blocks", params={"day": "2026-12-17"},
+                                      json={"name": "Утро", "start": "10:30"}).status_code, 200)
+            changed = app.put("/api/assistant/blocks", params={"name": "Утро", "day": "2026-12-16"},
                               json={"name": "День", "start": "12:00"})
             self.assertEqual(changed.status_code, 200, changed.text)
             snapshot = app.get("/api/assistant/local/2026-12-16").json()
             self.assertEqual(snapshot["blocks"], [{"name": "День", "start": "12:00"}])
             self.assertEqual(app.get("/api/tasks").json()[0]["homeBlock"], "День")
+            other_day = app.get("/api/assistant/local/2026-12-17").json()
+            self.assertEqual(other_day["blocks"], [{"name": "Утро", "start": "10:30"}])
+
+
+    def test_drag_reorders_and_moves_tasks_in_same_day(self):
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        day = "2026-12-16"
+        with self.client() as app:
+            self.assertEqual(app.post("/api/assistant/blocks", params={"day": day},
+                                      json={"name": "Утро"}).status_code, 200)
+            first, second = str(uuid4()), str(uuid4())
+            for task, title in ((first, "Первая"), (second, "Вторая")):
+                saved = app.put("/api/tasks/" + task, json={"date": day, "text": title},
+                                headers={"X-Task-Version": "0"})
+                self.assertEqual(saved.status_code, 200, saved.text)
+            payload = {"day": day, "task_id": first, "version": 1, "block": "", "before": second}
+            reordered = app.post("/api/tasks/day-order", json=payload)
+            self.assertEqual(reordered.status_code, 200, reordered.text)
+            self.assertEqual([(task["id"], task["dayOrder"]) for task in reordered.json()],
+                             [(first, 0), (second, 1)])
+            self.assertEqual(app.post("/api/tasks/day-order", json=payload).status_code, 409)
+            moved = app.post("/api/tasks/day-order", json={"day": day, "task_id": first,
+                                                         "version": 2, "block": "Утро"})
+            self.assertEqual(moved.status_code, 200, moved.text)
+            task = next(task for task in app.get("/api/tasks").json() if task["id"] == first)
+            self.assertEqual((task["homeBlock"], task["dayOrder"], task["date"], task["text"]),
+                             ("Утро", 0, day, "Первая"))

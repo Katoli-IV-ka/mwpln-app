@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -6,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from backend.auth import owner
-from . import repository
+from . import day_order, repository
 from backend import shared_planner as shared
 from .schema import Task
 
@@ -24,6 +25,7 @@ def list_tasks(request: Request, user: Owner):
 
 
 class MoveHomeBlock(BaseModel):
+    day: date
     old: str = Field(min_length=1, max_length=60)
     name: str = Field(max_length=60)
 
@@ -34,9 +36,23 @@ def move_home_block(request: Request, user: Owner, payload: MoveHomeBlock):
         raise HTTPException(409, "Обновите список блоков")
     tasks = repository.tasks
     with request.app.state.engine.begin() as conn:
-        conn.execute(tasks.update().where(tasks.c.owner == user, tasks.c.homeBlock == payload.old)
+        conn.execute(tasks.update().where(tasks.c.owner == user, tasks.c.homeBlock == payload.old,
+                                           tasks.c.date == payload.day.isoformat())
                      .values(homeBlock=payload.name, version=tasks.c.version + 1))
     return Response(status_code=204)
+
+
+@router.post("/day-order")
+def move_day_task(request: Request, user: Owner, payload: day_order.DayMove):
+    runtime = request.app.state.assistant
+    try:
+        with request.app.state.engine.begin() as conn:
+            updated, date_changed = day_order.move(conn, user, payload, integrated=runtime is not None)
+    except repository.VersionConflict:
+        raise HTTPException(409, "План изменился. Обновите список и повторите.") from None
+    if runtime is not None and date_changed:
+        runtime.schedule_sync(user)
+    return updated
 
 
 @router.put("/{task_id}")

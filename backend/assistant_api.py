@@ -99,8 +99,8 @@ def monday(day):
 def local_data(request: Request, user: Owner, runtime: Runtime, week: date):
     with request.app.state.engine.connect() as conn:
         blocks = rows(conn, """
-            SELECT name, start FROM assistant.block_templates WHERE user_id = :user ORDER BY position
-        """, user=user)
+            SELECT name, start FROM assistant.block_templates WHERE user_id = :user AND day = :day ORDER BY position
+        """, user=user, day=week)
         goal = rows(conn, """
             SELECT goal FROM assistant.week_goals WHERE user_id = :user AND week_start = :week
         """, user=user, week=monday(week)).first()
@@ -113,7 +113,7 @@ def import_local(request: Request, user: Owner, runtime: Runtime, payload: Local
         for block in payload.blocks:
             if isinstance(block, str):
                 block = Block(name=block)
-            insert_block(conn, user, block)
+            insert_block(conn, user, payload.week, block)
         if payload.goal:
             rows(conn, """
                 INSERT INTO assistant.week_goals (user_id, week_start, goal) VALUES (:user, :week, :goal)
@@ -122,51 +122,51 @@ def import_local(request: Request, user: Owner, runtime: Runtime, payload: Local
     return {"ok": True}
 
 
-def insert_block(conn, user, block):
+def insert_block(conn, user, day, block):
     rows(conn, """
-        INSERT INTO assistant.block_templates (user_id, name, start) VALUES (:user, :name, :start)
+        INSERT INTO assistant.block_templates (user_id, day, name, start) VALUES (:user, :day, :name, :start)
         ON CONFLICT DO NOTHING RETURNING user_id
-    """, user=user, **block.model_dump())
+    """, user=user, day=day, **block.model_dump())
 
 
 @router.post("/blocks")
-def add_block(request: Request, user: Owner, runtime: Runtime, payload: Block):
+def add_block(request: Request, user: Owner, runtime: Runtime, payload: Block, day: date):
     with request.app.state.engine.begin() as conn:
-        insert_block(conn, user, payload)
+        insert_block(conn, user, day, payload)
     return {"ok": True}
 
 
 @router.put("/blocks")
-def edit_block(request: Request, user: Owner, runtime: Runtime, name: Name, payload: Block):
+def edit_block(request: Request, user: Owner, runtime: Runtime, name: Name, payload: Block, day: date):
     with request.app.state.engine.begin() as conn:
         if payload.name != name and rows(conn, """
-            SELECT 1 FROM assistant.block_templates WHERE user_id = :user AND lower(name) = lower(:name)
+            SELECT 1 FROM assistant.block_templates WHERE user_id = :user AND day = :day AND lower(name) = lower(:name)
                 AND name <> :old
-        """, user=user, name=payload.name, old=name).first():
+        """, user=user, day=day, name=payload.name, old=name).first():
             raise HTTPException(409, "Такой блок уже есть")
         edited = rows(conn, """
             UPDATE assistant.block_templates SET name = :name, start = :start
-            WHERE user_id = :user AND name = :old RETURNING name
-        """, user=user, old=name, **payload.model_dump()).first()
+            WHERE user_id = :user AND day = :day AND name = :old RETURNING name
+        """, user=user, day=day, old=name, **payload.model_dump()).first()
         if edited is None:
             raise HTTPException(404, "Блок не найден")
         if payload.name != name:
             rows(conn, """
                 UPDATE assistant.tasks SET home_block = :name
-                WHERE user_id = :user AND home_block = :old RETURNING id
-            """, user=user, old=name, name=payload.name)
+                WHERE user_id = :user AND due_date = :day AND home_block = :old RETURNING id
+            """, user=user, day=day, old=name, name=payload.name)
     return {"ok": True}
 
 
 @router.delete("/blocks")
-def remove_block(request: Request, user: Owner, runtime: Runtime, name: Name):
+def remove_block(request: Request, user: Owner, runtime: Runtime, name: Name, day: date):
     with request.app.state.engine.begin() as conn:
         rows(conn, """
-            DELETE FROM assistant.block_templates WHERE user_id = :user AND name = :name RETURNING user_id
-        """, user=user, name=name)
+            DELETE FROM assistant.block_templates WHERE user_id = :user AND day = :day AND name = :name RETURNING user_id
+        """, user=user, day=day, name=name)
         rows(conn, """
-            UPDATE assistant.tasks SET home_block = '' WHERE user_id = :user AND home_block = :name RETURNING id
-        """, user=user, name=name)
+            UPDATE assistant.tasks SET home_block = '' WHERE user_id = :user AND due_date = :day AND home_block = :name RETURNING id
+        """, user=user, day=day, name=name)
     return {"ok": True}
 
 

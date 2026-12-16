@@ -24,6 +24,7 @@ tasks = sa.Table(
     sa.Column("completed", sa.Boolean, nullable=False),
     sa.Column("completed_at", sa.Text),
     sa.Column("version", sa.Integer, nullable=False),
+    sa.Column("day_order", sa.Integer),
     sa.UniqueConstraint("owner", "id", name="uq_tasks_owner_id"),
     sa.Index("ix_tasks_owner_seq", "owner", "seq"),
 )
@@ -34,8 +35,11 @@ class VersionConflict(Exception):
 
 
 def present(row):
-    return {**{field: row[field] for field in Task.model_fields},
-            "id": row["id"], "version": row["version"], "completedAt": row["completed_at"]}
+    result = {**{field: row[field] for field in Task.model_fields},
+              "id": row["id"], "version": row["version"], "completedAt": row["completed_at"]}
+    if row["day_order"] is not None:
+        result["dayOrder"] = row["day_order"]
+    return result
 
 
 def list_tasks(engine, owner):
@@ -74,5 +78,7 @@ def save_task(engine, owner, task_id, version, task):
             raise VersionConflict
         stamp = (current["completed_at"] or now) if task.completed else None
         updated = {**values, "completed_at": stamp, "version": version + 1}
+        if current["homeBlock"] != task.homeBlock or current["date"] != task.date:
+            updated["day_order"] = None
         conn.execute(sa.update(tasks).where(key).values(**updated))
         return present({**current, **updated})

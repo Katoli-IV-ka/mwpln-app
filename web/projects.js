@@ -1,5 +1,6 @@
 (function () {
   var buckets = [];
+  let lastChart;
   function iso(d) {
     return d.toISOString().slice(0, 10);
   }
@@ -15,7 +16,7 @@
     const total = sum(row);
     document.querySelectorAll("[data-share]").forEach((el) => {
       const count = row[Number(el.dataset.share)];
-      el.textContent = total ? Math.round((count * 100) / total) + "%" : "—";
+      planMotion.number(el, total ? Math.round((count * 100) / total) + "%" : "—");
       el.title = count + " из " + total + " задач";
     });
   }
@@ -24,8 +25,11 @@
     shares(buckets[i].counts);
     const x = ((i + 0.5) * 390) / buckets.length;
     const cursor = document.querySelector("[data-chart-cursor]");
-    cursor.setAttribute("x1", x);
-    cursor.setAttribute("x2", x);
+    const visible = cursor.style.display !== "none";
+    cursor.setAttribute("x1", "0");
+    cursor.setAttribute("x2", "0");
+    cursor.style.transform = "translateX(" + x + "px)";
+    if (!visible) planMotion.animate(cursor, [{ opacity: 0 }, { opacity: 1 }], "feedback");
     cursor.style.display = "";
     document
       .querySelectorAll("[data-pick-week]")
@@ -89,13 +93,21 @@
           : unit >= 2 && unit <= 4
             ? "задачи"
             : "задач";
-    document.querySelector("[data-week-total]").textContent =
-      total + " " + noun;
+    planMotion.number(document.querySelector("[data-week-total]"), total + " " + noun);
     document.querySelector("[data-period-empty]").hidden = !!all.length;
+    const wasVisible = !fig.hidden;
     fig.hidden = !all.length;
-    labels.replaceChildren();
     shares(totals);
-    if (!all.length) return;
+    if (!all.length) {
+      lastChart = null;
+      return;
+    }
+    const signature = JSON.stringify([start, end, included.map(project => project.color), buckets]);
+    if (signature === lastChart) return;
+    const viewport = fig.querySelector(".motion-chart-viewport");
+    const previous = wasVisible && lastChart ? planMotion.copyChart(svg) : null;
+    lastChart = signature;
+    labels.replaceChildren();
     svg.setAttribute("aria-label", "Доли проектов за выбранный период");
     svg.querySelector("[data-chart-cursor]").style.display = "none";
     const step = 390 / buckets.length;
@@ -266,6 +278,9 @@
       });
       svg.insertBefore(halo, paths[size]);
     }
+    if (wasVisible) planMotion.updateChart(viewport, previous);
+    else planMotion.drawChart(viewport);
+    planMotion.enter(labels, { y: 4, timing: "feedback" });
   }
   document.addEventListener("period-change", (e) => {
     activeRange = [e.detail.start, e.detail.end];
@@ -326,6 +341,7 @@
           b.toLocaleDateString("ru-RU", { month: "long" })
       : fmt(start) + " – " + fmt(end);
   }
+  let renderedMonth;
   function render() {
     var panel = el("[data-period-panel]");
     if (!panel) return;
@@ -342,6 +358,9 @@
     panel.querySelector("[data-month-label]").textContent =
       month.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
     var grid = panel.querySelector("[data-calendar-days]");
+    const monthKey = month.getFullYear() * 12 + month.getMonth();
+    const direction = renderedMonth === undefined ? 0 : Math.sign(monthKey - renderedMonth);
+    renderedMonth = monthKey;
     grid.replaceChildren();
     var offset =
       (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
@@ -400,6 +419,7 @@
       next.textContent = j;
       grid.appendChild(next);
     }
+    if (direction) planMotion.enter(grid, { x: direction * 8, y: 0 });
   }
   function close() {
     start = savedStart;

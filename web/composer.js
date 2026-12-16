@@ -129,11 +129,7 @@
       projectToggle.textContent =
         form.elements.project.selectedOptions[0]?.textContent || "Входящие";
       dateToggle.textContent =
-        (form.elements.date.value
-          ? fromIso(form.elements.date.value)
-              .toLocaleDateString("ru-RU", { day: "numeric", month: "short" })
-              .replace(".", "")
-          : "Дата") +
+        formatTaskDate(form.elements.date.value || defaultTaskDate()) +
         (form.elements.time.value
           ? " · " +
             form.elements.time.value +
@@ -164,10 +160,14 @@
       projectToggle.setAttribute("aria-expanded", "false");
       dateToggle.setAttribute("aria-expanded", "false");
     }
+    let renderedMonth;
     function render() {
       datePanel.querySelector("[data-composer-month]").textContent =
         month.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
       var grid = datePanel.querySelector("[data-composer-days]");
+      const calendarMonth = month.getFullYear() * 12 + month.getMonth();
+      const direction = renderedMonth === undefined ? 0 : Math.sign(calendarMonth - renderedMonth);
+      renderedMonth = calendarMonth;
       grid.replaceChildren();
       var offset =
           (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7,
@@ -230,7 +230,7 @@
         var show = datePanel.hidden;
         close();
         if (show) {
-          draft = form.elements.date.value;
+          draft = form.elements.date.value || defaultTaskDate();
           datePanel.querySelector("[data-composer-time]").value =
             form.elements.time.value || "";
           datePanel.querySelector("[data-composer-time-end]").value =
@@ -350,7 +350,8 @@
         var wasDate = !datePanel.hidden;
         close();
         (wasDate ? dateToggle : projectToggle).focus();
-      }
+        if (direction) planMotion.enter(grid, { x: direction * 8, y: 0 });
+    }
     });
     document.addEventListener("click", function (e) {
       var path = e.composedPath ? e.composedPath() : [];
@@ -393,6 +394,8 @@
     });
     document.addEventListener("projects-loaded", sync);
     document.addEventListener("project-selection-change", sync);
+    document.addEventListener("home-date-change", sync);
+    document.addEventListener("calendar-date-change", sync);
     form.addEventListener("reset", function () {
       setTimeout(sync, 0);
     });
