@@ -1,7 +1,5 @@
 (() => {
   const root = document.querySelector("[data-home-tasks]");
-  const list = root.querySelector("[data-added-tasks]");
-  const groups = () => [list, ...root.querySelectorAll("[data-block-name]")];
   const groupName = group => group.dataset.blockName || "";
   const tasksIn = group => [...group.querySelectorAll(":scope > [data-day-task]")];
   let drag;
@@ -58,9 +56,10 @@
   function clearDrag() {
     if (!drag) return;
     if (drag.active) ignoreClickUntil = performance.now() + 350;
+    clearTimeout(drag.timer);
     cancelAnimationFrame(frame);
-    if (drag.handle.hasPointerCapture(drag.pointer))
-      drag.handle.releasePointerCapture(drag.pointer);
+    if (drag.summary.hasPointerCapture(drag.pointer))
+      drag.summary.releasePointerCapture(drag.pointer);
     drag.row.classList.remove("day-task-dragging");
     root.classList.remove("day-order-active");
     clearHighlight();
@@ -90,7 +89,7 @@
         if (index >= 0 && planTasks[index].version <= item.version) planTasks[index] = item;
       }
       notifyTasks();
-      root.querySelector('[data-day-task="' + task.id + '"] .day-task-handle')?.focus({ preventScroll: true });
+      root.querySelector('[data-day-task="' + task.id + '"] > summary')?.focus({ preventScroll: true });
       status("Порядок задач сохранён");
       setTimeout(() => {
         if (statusBox.textContent === "Порядок задач сохранён") status("");
@@ -103,28 +102,40 @@
   }
 
   root.addEventListener("pointerdown", event => {
-    const handle = event.target.closest(".day-task-handle");
-    if (!handle || !event.isPrimary || event.button !== 0 || saving) return;
-    const row = handle.closest("[data-day-task]");
-    drag = { row, handle, pointer: event.pointerId, day: window.homeSelectedDate,
-      startX: event.clientX, startY: event.clientY, active: false };
+    const summary = event.target.closest("[data-day-task] > summary");
+    if (!summary || event.target.closest("button, [contenteditable=true]") ||
+        !event.isPrimary || event.button !== 0 || drag || saving) return;
+    const row = summary.parentElement;
+    drag = {
+      row, summary, pointer: event.pointerId, day: window.homeSelectedDate,
+      x: event.clientX, y: event.clientY, active: false,
+      timer: setTimeout(() => {
+        if (!row.isConnected) { clearDrag(); return; }
+        drag.active = true;
+        summary.setPointerCapture(event.pointerId);
+        root.classList.add("day-order-active");
+        row.classList.add("day-task-dragging");
+        frame = requestAnimationFrame(scrollNearEdge);
+      }, 550),
+    };
   });
 
   document.addEventListener("pointermove", event => {
     if (!drag || event.pointerId !== drag.pointer) return;
     if (!drag.row.isConnected) { clearDrag(); return; }
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) clearDrag();
+      return;
+    }
     drag.x = event.clientX;
     drag.y = event.clientY;
-    if (!drag.active) {
-      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return;
-      drag.active = true;
-      drag.handle.setPointerCapture(event.pointerId);
-      root.classList.add("day-order-active");
-      drag.row.classList.add("day-task-dragging");
-      frame = requestAnimationFrame(scrollNearEdge);
-    }
     if (event.cancelable) event.preventDefault();
     updateTarget();
+  }, { passive: false });
+
+  // Preserve native scrolling until a hold has become a drag.
+  root.addEventListener("touchmove", event => {
+    if (drag?.active && event.cancelable) event.preventDefault();
   }, { passive: false });
 
   document.addEventListener("pointerup", event => {
@@ -140,43 +151,14 @@
   document.addEventListener("home-date-change", clearDrag);
   window.addEventListener("blur", clearDrag);
   root.addEventListener("contextmenu", event => {
-    if (event.target.closest(".day-task-handle")) event.preventDefault();
+    if (event.target.closest("[data-day-task] > summary") &&
+        !event.target.closest("button, [contenteditable=true]")) event.preventDefault();
   });
-
-  const dialog = document.createElement("dialog");
-  dialog.className = "day-move-dialog";
-  dialog.setAttribute("aria-label", "Переместить задачу");
-  dialog.innerHTML = '<form method="dialog"><h2>Переместить задачу</h2><label>Блок<select name="block"></select></label><div class="day-move-actions"><button type="button" data-move-up>Выше</button><button type="button" data-move-down>Ниже</button><button value="cancel">Отменить</button><button value="move">Перенести</button></div></form>';
-  document.body.append(dialog);
-  const select = dialog.querySelector("select");
-
   root.addEventListener("click", event => {
-    const handle = event.target.closest(".day-task-handle");
-    if (!handle) return;
+    if (event.detail === 0 || performance.now() >= ignoreClickUntil ||
+        !event.target.closest("[data-day-task] > summary")) return;
+    ignoreClickUntil = 0;
     event.preventDefault();
     event.stopPropagation();
-    if (saving || (event.detail !== 0 && performance.now() < ignoreClickUntil)) return;
-    const row = handle.closest("[data-day-task]");
-    const group = row.parentElement;
-    const day = window.homeSelectedDate;
-    const choices = groups();
-    select.replaceChildren(...choices.map((target, index) =>
-      new Option(groupName(target) || "Без блока", index, false, target === group)
-    ));
-    const above = row.previousElementSibling?.matches("[data-day-task]") ? row.previousElementSibling : null;
-    const below = nextTask(row);
-    const up = dialog.querySelector("[data-move-up]");
-    const down = dialog.querySelector("[data-move-down]");
-    up.disabled = !above;
-    down.disabled = !below;
-    up.onclick = () => { dialog.close(); move(row, { group, before: above }, day); };
-    down.onclick = () => { dialog.close(); move(row, { group, before: nextTask(below) }, day); };
-    dialog.onclose = () => {
-      const destination = choices[select.value];
-      if (dialog.returnValue === "move" && destination && destination !== group)
-        move(row, { group: destination }, day);
-    };
-    dialog.returnValue = "";
-    dialog.showModal();
   }, true);
 })();

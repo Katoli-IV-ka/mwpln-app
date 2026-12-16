@@ -9,7 +9,7 @@
 }
 
 /* Independent scale keeps the existing icon transforms and layout intact. */
-:is(button, .od-nav a, .assistant-link, summary, .day-move-dialog select) {
+:is(button, .od-nav a, .assistant-link, summary) {
   transition: scale var(--motion-press) var(--motion-out),
               opacity var(--motion-feedback) var(--motion-out);
 }
@@ -89,28 +89,7 @@ button:disabled:not(.heatmap-cell) { opacity: .48; }
     }
   }
 
-  dialog.day-move-dialog {
-    opacity: 0;
-    transform: translateY(7px) scale(.985);
-    transition: opacity var(--motion-feedback) var(--motion-out),
-                transform var(--motion-content) var(--motion-out),
-                display var(--motion-content) allow-discrete,
-                overlay var(--motion-content) allow-discrete;
-  }
-  dialog.day-move-dialog[open] { opacity: 1; transform: none; }
-  dialog.day-move-dialog:not([open]) { pointer-events: none; interactivity: inert; }
-  dialog.day-move-dialog::backdrop {
-    opacity: 0;
-    transition: opacity var(--motion-content) var(--motion-out),
-                display var(--motion-content) allow-discrete,
-                overlay var(--motion-content) allow-discrete;
-  }
-  dialog.day-move-dialog[open]::backdrop { opacity: 1; }
-  dialog.day-move-dialog:not([open])::backdrop { pointer-events: none; }
-  @starting-style {
-    dialog.day-move-dialog[open] { opacity: 0; transform: translateY(7px) scale(.985); }
-    dialog.day-move-dialog[open]::backdrop { opacity: 0; }
-  }
+
 }
 
 .motion-ghost-layer { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }

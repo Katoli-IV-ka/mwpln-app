@@ -341,13 +341,6 @@ function renderTasks(list) {
     }
     meta.append(descriptionButton, deleteButton);
     detail.append(description, meta);
-    if (home) {
-      const handle = document.createElement("button");
-      handle.type = "button";
-      handle.className = "day-task-handle";
-      handle.setAttribute("aria-label", "Переместить задачу «" + task.text + "»");
-      summary.append(handle);
-    }
     row.append(summary, detail);
     const block =
       home &&
