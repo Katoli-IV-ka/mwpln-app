@@ -467,11 +467,12 @@
     heading.append(box, title);
     var arrow = document.createElement("button");
     arrow.type = "button";
-    arrow.setAttribute("aria-label", "Открыть привычку");
+    arrow.setAttribute("aria-label", "Редактировать привычку");
+    arrow.dataset.habitEdit = "";
     arrow.style.cssText =
       "width:32px;height:32px;border-radius:9999px;background:#fff;border:1px solid rgba(20,20,20,.1);display:flex;align-items:center;justify-content:center";
     arrow.innerHTML =
-      '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M4.08333 9.91667L9.91667 4.08333M4.08333 4.08333H9.91667V9.91667" stroke-width="1.28333" stroke-linecap="round" stroke-linejoin="round" stroke="#9A958C"/></svg>';
+      '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8.5 2.5L11.5 5.5M2 12L5.5 11L12 4.5L9.5 2L3 8.5L2 12Z" stroke-width="1.28333" stroke-linecap="round" stroke-linejoin="round" stroke="#9A958C"/></svg>';
     head.append(heading, arrow);
     var body = document.createElement("div");
     body.style.cssText =
@@ -683,7 +684,7 @@
       (el) => el.dataset.customHabit === active.id,
     );
     (
-      card?.querySelector('[aria-label="Открыть привычку"]') ||
+      card?.querySelector('[data-habit-edit]') ||
       document.querySelector("[data-habit-add]")
     ).focus({ preventScroll: true });
     active = null;
@@ -703,7 +704,7 @@
   }
   list.addEventListener("click", (event) => {
     const card = event.target.closest("[data-custom-habit]");
-    if (!card || event.target.closest(".habit-check")) return;
+    if (!card || !event.target.closest("[data-habit-edit]")) return;
     const item = items.find((i) => i.id === card.dataset.customHabit);
     if (item) openView(item);
   });
@@ -719,15 +720,9 @@
     selection.addRange(range);
   }
   for (const field of [title, description]) {
-    field.onclick = () => {
-      if (!field.isContentEditable) editText(field);
-    };
     field.onkeydown = (event) => {
-      if (event.key !== "Enter" || event.isComposing) return;
-      if (!field.isContentEditable) {
-        event.preventDefault();
-        editText(field);
-      } else if (field === title) {
+      if (event.key === "Enter" && !event.isComposing &&
+          field.isContentEditable && field === title) {
         event.preventDefault();
         field.blur();
       }

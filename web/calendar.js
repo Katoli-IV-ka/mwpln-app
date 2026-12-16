@@ -87,6 +87,7 @@
         number = document.createElement("span");
       button.type = "button";
       button.dataset.calendarDate = key;
+      button.style.position = "relative";
       button.setAttribute(
         "aria-label",
         date.toLocaleDateString("ru-RU", {
@@ -100,7 +101,7 @@
       if (date.getMonth() !== month.getMonth()) button.style.opacity = ".35";
       number.textContent = date.getDate();
       number.style.cssText =
-        "font-size:14px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums";
+        "width:20px;text-align:center;font-size:14px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums";
       button.appendChild(number);
       if (
         tasks.some(function (t) {
@@ -109,7 +110,7 @@
       ) {
         var dot = document.createElement("span");
         dot.style.cssText =
-          "width:4px;height:4px;margin-top:3px;border-radius:50%;background:#c97052";
+          "position:absolute;left:15px;top:calc(clamp(1px, (var(--app-content-height) - 360px) * .05, 6px) + 18px);width:4px;height:4px;border-radius:50%;background:currentColor";
         button.appendChild(dot);
       }
       frag.appendChild(button);

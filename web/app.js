@@ -208,6 +208,13 @@ function drawTasks() {
     title.addEventListener("click", (event) => {
       if (row.open) event.preventDefault();
     });
+    // Space is inserted on keydown; prevent summary activation on keyup.
+    title.addEventListener("keyup", (event) => {
+      if (event.key === " " && title.isContentEditable) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
     title.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();

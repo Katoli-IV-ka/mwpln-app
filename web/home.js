@@ -88,8 +88,10 @@
       var section = document.createElement("section");
       section.style.cssText = "display:flex;flex-direction:column;gap:4px";
       var head = document.createElement("div");
+      head.className = "home-block-heading";
+      head.tabIndex = 0;
       head.style.cssText =
-        "display:flex;gap:8px;align-items:center;padding:0 10px 4px";
+        "display:flex;gap:8px;align-items:center;justify-content:space-between;padding:0 10px 4px";
       var title = document.createElement("h2");
       title.textContent = name;
       title.style.cssText =
@@ -105,6 +107,72 @@
     });
     return true;
   }
+  var press, menu;
+  function cancelPress() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  }
+  function closeMenu() {
+    if (menu) menu.remove();
+    menu = null;
+  }
+  function showMenu(head) {
+    closeMenu();
+    var section = head.closest("section");
+    var name = head.querySelector("h2").textContent.trim();
+    menu = document.createElement("div");
+    menu.className = "home-block-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "Действия с блоком «" + name + "»");
+    var hint = document.createElement("span");
+    hint.textContent = "Задачи останутся в плане дня";
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Удалить блок";
+    remove.onclick = function () {
+      names = names.filter(function (item) { return item !== name; });
+      window.planLocal.setItem(key, JSON.stringify(names));
+      section.remove();
+      closeMenu();
+      document.dispatchEvent(new CustomEvent("home-date-change"));
+      document.querySelector("[data-create-block]").focus();
+    };
+    menu.append(hint, remove);
+    head.after(menu);
+    remove.focus({ preventScroll: true });
+  }
+  document.addEventListener("pointerdown", function (e) {
+    cancelPress();
+    if (menu && !menu.contains(e.target)) closeMenu();
+    var head = e.target.closest(".home-block-heading");
+    if (!head || e.target.closest("button") || e.button !== 0) return;
+    press = { x: e.clientX, y: e.clientY, timer: setTimeout(function () {
+      showMenu(head);
+      cancelPress();
+    }, 550) };
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10)
+      cancelPress();
+  });
+  ["pointerup", "pointercancel", "scroll"].forEach(function (type) {
+    document.addEventListener(type, cancelPress, true);
+  });
+  document.addEventListener("contextmenu", function (e) {
+    var head = e.target.closest(".home-block-heading");
+    if (!head || e.target.closest("button")) return;
+    e.preventDefault();
+    cancelPress();
+    showMenu(head);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeMenu();
+    if (e.target.matches(".home-block-heading") &&
+        (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      showMenu(e.target);
+    }
+  });
   function open() {
     var existing = document.querySelector("[data-home-block-overlay]");
     if (existing) {
