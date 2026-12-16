@@ -562,3 +562,21 @@ select,
 .day-drop-target { background: #e8eee8; border-radius: 8px; }
 .day-drop-at-end { box-shadow: inset 0 -2px #718a72; }
 .day-drop-before { box-shadow: inset 0 2px #718a72; }
+
+.live-task .task-description-text {
+  margin: 0 0 6px;
+  color: #55595f;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.live-task .task-inline-editor { margin-bottom: 8px; }
+.live-task .task-inline-editor :is(input, textarea) {
+  padding: 5px 0;
+  border-bottom: 1px solid #dfe2dc;
+}
+.live-task .task-inline-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.live-task .task-inline-actions button { padding: 5px 0; color: #55595f; font: 600 12px/20px Manrope, system-ui, sans-serif; }
+.live-task .task-meta-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.live-task .task-meta-group button { min-width: 0; line-height: 24px; }
+.live-task .task-meta-group button[data-task-edit] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.live-task .task-meta-actions { margin-left: auto; flex: none; white-space: nowrap; }

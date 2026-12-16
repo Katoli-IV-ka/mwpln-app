@@ -185,13 +185,7 @@ function renderTasks(list) {
     row.addEventListener("toggle", () => {
       if (row.open) openTasks.add(task.id);
       else openTasks.delete(task.id);
-      title.contentEditable = row.open ? "true" : "false";
-      if (row.open) title.setAttribute("aria-label", "Название задачи");
-      else title.removeAttribute("aria-label");
-      if (!row.open && !description.value.trim()) {
-        description.hidden = true;
-        descriptionButton.hidden = false;
-      }
+      if (!row.open) closeEditor();
     });
     const summary = document.createElement("summary");
     const indicator = document.createElementNS(
@@ -206,29 +200,6 @@ function renderTasks(list) {
     const title = document.createElement("span");
     title.className = "task-title";
     title.textContent = task.text;
-    title.contentEditable = row.open ? "true" : "false";
-    if (row.open) title.setAttribute("aria-label", "Название задачи");
-    title.addEventListener("click", (event) => {
-      if (row.open) event.preventDefault();
-    });
-    // Space is inserted on keydown; prevent summary activation on keyup.
-    title.addEventListener("keyup", (event) => {
-      if (event.key === " " && title.isContentEditable) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    });
-    title.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        title.blur();
-      }
-    });
-    title.addEventListener("blur", () => {
-      const value = title.textContent.trim();
-      if (value && value !== task.text) updateTask(task.id, { text: value });
-      else title.textContent = task.text;
-    });
     const check = document.createElement("button");
     check.type = "button";
     check.className = "task-check";
@@ -245,18 +216,64 @@ function renderTasks(list) {
     summary.append(indicator, title, check);
     const detail = document.createElement("div");
     detail.className = "task-details";
-    const description = document.createElement("textarea");
-    description.className = "task-description-control";
-    description.placeholder = "Описание не добавлено";
-    description.setAttribute("aria-label", "Описание задачи");
-    description.rows = 2;
-    description.maxLength = 8000;
-    description.value = task.description || "";
-    description.hidden = !description.value.trim();
-    description.addEventListener("change", () => {
-      if (description.value.trim() !== task.description)
-        updateTask(task.id, { description: description.value.trim() });
-    });
+    const description = document.createElement("p");
+    description.className = "task-description-text";
+    description.textContent = task.description;
+    description.hidden = !task.description;
+    const editor = document.createElement("form");
+    editor.className = "task-inline-editor";
+    editor.hidden = true;
+    const titleInput = document.createElement("input");
+    titleInput.className = "task-title-input";
+    titleInput.setAttribute("aria-label", "Название задачи");
+    titleInput.required = true;
+    titleInput.maxLength = 1000;
+    const descriptionInput = document.createElement("textarea");
+    descriptionInput.className = "task-description-control";
+    descriptionInput.placeholder = "Добавить описание";
+    descriptionInput.setAttribute("aria-label", "Описание задачи");
+    descriptionInput.rows = 2;
+    descriptionInput.maxLength = 8000;
+    const saveEdit = document.createElement("button");
+    saveEdit.type = "submit";
+    saveEdit.textContent = "Сохранить";
+    const cancelEdit = document.createElement("button");
+    cancelEdit.type = "button";
+    cancelEdit.textContent = "Отменить";
+    editor.append(titleInput, descriptionInput);
+    const editorActions = document.createElement("div");
+    editorActions.className = "task-inline-actions";
+    editorActions.append(cancelEdit, saveEdit);
+    editor.append(editorActions);
+    function closeEditor() {
+      editor.hidden = true;
+      description.hidden = !task.description;
+      editButton.setAttribute("aria-expanded", "false");
+    }
+    cancelEdit.onclick = () => {
+      closeEditor();
+      editButton.focus();
+    };
+    editor.onsubmit = async event => {
+      event.preventDefault();
+      if (saveEdit.disabled) return;
+      const text = titleInput.value.trim();
+      const description = descriptionInput.value.trim();
+      if (!text) {
+        titleInput.setCustomValidity("Введите название задачи");
+        titleInput.reportValidity();
+        return;
+      }
+      saveEdit.disabled = true;
+      try {
+        if (await updateTask(task.id, { text, description })) {
+          document.querySelector('[data-task-row-id="' + task.id + '"] .task-edit-text')?.focus({ preventScroll: true });
+        }
+      } finally {
+        saveEdit.disabled = false;
+      }
+    };
+    titleInput.oninput = () => titleInput.setCustomValidity("");
     const meta = document.createElement("div");
     meta.className = "task-details-meta";
     const dateButton = document.createElement("button");
@@ -282,6 +299,7 @@ function renderTasks(list) {
           new CustomEvent("task-edit-menu", {
             detail: {
               field,
+              trigger: button,
               value: task[field] || "",
               time: task.time,
               timeEnd: task.timeEnd,
@@ -297,15 +315,28 @@ function renderTasks(list) {
           }),
         );
     }
-    meta.append(dateButton, document.createTextNode(" · "), projectButton);
-    const descriptionButton = document.createElement("button");
-    descriptionButton.type = "button";
-    descriptionButton.textContent = "Описание";
-    descriptionButton.hidden = !description.hidden;
-    descriptionButton.onclick = () => {
-      description.hidden = false;
-      descriptionButton.hidden = true;
-      description.focus();
+    const attributes = document.createElement("div");
+    attributes.className = "task-meta-group";
+    attributes.append(dateButton, document.createTextNode(" · "), projectButton);
+    meta.append(attributes);
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "task-edit-text";
+    editButton.textContent = "Ред.";
+    editButton.setAttribute("aria-label", "Редактировать задачу");
+    editButton.setAttribute("aria-expanded", "false");
+    editButton.onclick = () => {
+      if (!editor.hidden) {
+        closeEditor();
+        return;
+      }
+      titleInput.setCustomValidity("");
+      titleInput.value = task.text;
+      descriptionInput.value = task.description || "";
+      description.hidden = true;
+      editor.hidden = false;
+      editButton.setAttribute("aria-expanded", "true");
+      titleInput.focus({ preventScroll: true });
     };
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
@@ -336,11 +367,15 @@ function renderTasks(list) {
           step.disabled = false;
         }
       };
-      meta.append(step);
+      attributes.append(step);
       detail.append(suggestion);
     }
-    meta.append(descriptionButton, deleteButton);
-    detail.append(description, meta);
+    const actions = document.createElement("div");
+    actions.className = "task-meta-group task-meta-actions";
+    actions.append(editButton, deleteButton);
+    meta.append(actions);
+    detail.prepend(description, editor);
+    detail.append(meta);
     row.append(summary, detail);
     const block =
       home &&
@@ -393,18 +428,21 @@ function updateTask(id, changes) {
     .catch(() => {})
     .then(async () => {
       const task = planTasks.find((item) => item.id === id);
-      if (!task) return;
+      if (!task) return false;
       try {
         await persist(id, task.version, { ...editable(task), ...changes });
+        return true;
       } catch (error) {
         failure(error);
         if (error.status === 409) await loadTasks();
+        return false;
       }
     });
   pendingTaskUpdates.set(id, next);
   next.finally(() => {
     if (pendingTaskUpdates.get(id) === next) pendingTaskUpdates.delete(id);
   });
+  return next;
 }
 
 function defaultTaskDate() {

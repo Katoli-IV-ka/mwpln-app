@@ -89,7 +89,6 @@
       projectToggle = form.querySelector("[data-composer-project-toggle]"),
       dateToggle = form.querySelector("[data-composer-date-toggle]"),
       draft = "",
-      projectDraft = "",
       month = new Date(),
       editTarget = null;
     if (
@@ -139,7 +138,6 @@
           : "");
     }
     function showProjectList(value) {
-      projectDraft = value;
       const counts = projectCounts();
       const list = projectPanel.querySelector(".composer-project-list");
       list.replaceChildren(
@@ -245,30 +243,19 @@
         }
         return;
       }
-      var project = t.closest("[data-composer-project]");
-      if (project) {
-        projectDraft = project.dataset.composerProject;
-        projectPanel
-          .querySelectorAll("[data-composer-project]")
-          .forEach(function (button) {
-            button.setAttribute(
-              "aria-pressed",
-              String(button.dataset.composerProject === projectDraft),
-            );
-          });
-        return;
-      }
-      if (t.closest("[data-composer-project-apply]")) {
-        if (editTarget) {
-          var callback = editTarget.apply;
-          editTarget = null;
-          close();
-          callback(projectDraft);
+      const project = t.closest("[data-composer-project]");
+      if (project && !projectPanel.hidden) {
+        const value = project.dataset.composerProject;
+        const request = editTarget;
+        editTarget = null;
+        close();
+        if (request) {
+          request.trigger?.focus({ preventScroll: true });
+          request.apply(value);
         } else {
-          form.elements.project.value = projectDraft;
+          form.elements.project.value = value;
           sync();
-          close();
-          projectToggle.focus();
+          projectToggle.focus({ preventScroll: true });
         }
         return;
       }
