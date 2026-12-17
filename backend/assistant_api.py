@@ -1,25 +1,19 @@
-"""Shared plan, inbox and settings operations for the Mini App."""
+"""Shared plan and settings operations for the Mini App."""
 
 from dataclasses import asdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
-from app.application.use_cases.inbox_triage import InboxTriageUseCase
 from app.application.use_cases.plan_draft import PlanDraftUseCase
 from app.application.use_cases.prepare_plan import PreparePlanUseCase
-from app.domain.entities.inbox import InboxKind
 from app.domain.entities.profile import Feature
 from app.infrastructure.database.repositories.day_plan_repo import DayPlanRepo
-from app.infrastructure.database.repositories.inbox_repo import InboxRepo
-from app.infrastructure.database.repositories.note_notion_config_repo import NoteNotionConfigRepo
-from app.infrastructure.database.repositories.note_repo import NoteRepo
 from app.infrastructure.database.repositories.plan_draft_repo import PlanDraftRepo
 from app.infrastructure.database.repositories.profile_repo import ProfileRepo
-from app.infrastructure.database.repositories.reminder_repo import ReminderRepo
 from app.infrastructure.database.repositories.task_repo import TaskRepo
 
 from bot_runtime import BotRuntime
@@ -61,17 +55,6 @@ class LocalData(Payload):
 
 class Goal(Payload):
     goal: str = Field(max_length=1000)
-
-
-class InboxText(Payload):
-    text: str = Field(min_length=1, max_length=8000)
-
-
-class Triage(Payload):
-    action: Literal["task", "note", "reminder", "defer", "delete", "undo"]
-    title: str = Field(default="", max_length=1000)
-    content: str | None = Field(default=None, max_length=8000)
-    scheduled_at: AwareDatetime | None = None
 
 
 class Draft(Payload):
@@ -183,26 +166,6 @@ def save_goal(request: Request, user: Owner, runtime: Runtime, week: date, paylo
 @router.get("/workspace")
 async def workspace(user: Owner, runtime: Runtime):
     async with runtime.sessions.begin() as db:
-        # Bounded queries omit the image bytes. Attachments have their own owner-checked route.
-        result = await db.execute(text("""
-            SELECT id, kind, content, status, created_at, delete_after FROM assistant.inbox_items
-            WHERE user_id = :user AND status IN ('pending', 'deferred', 'deletion_pending')
-                AND (delete_after IS NULL OR delete_after > now())
-            ORDER BY id DESC LIMIT 100
-        """), {"user": user})
-        inbox = [dict(row) for row in result.mappings()]
-        result = await db.execute(text("""
-            SELECT id, title, content, notion_dirty FROM assistant.notes
-            WHERE user_id = :user ORDER BY id DESC LIMIT 100
-        """), {"user": user})
-        notes = [dict(row) for row in result.mappings()]
-        result = await db.execute(text("""
-            SELECT a.id, a.item_id, a.note_id FROM assistant.inbox_attachments a
-            JOIN assistant.inbox_items i ON i.id = a.item_id
-            WHERE i.user_id = :user AND
-              (a.item_id = ANY(CAST(:items AS integer[])) OR a.note_id = ANY(CAST(:notes AS integer[])))
-        """), {"user": user, "items": [item["id"] for item in inbox], "notes": [note["id"] for note in notes]})
-        attachments = [dict(row) for row in result.mappings()]
         result = await db.execute(text("""
             SELECT id, content, scheduled_at, status FROM assistant.reminders
             WHERE user_id = :user ORDER BY scheduled_at DESC LIMIT 100
@@ -210,74 +173,14 @@ async def workspace(user: Owner, runtime: Runtime):
         reminders = [dict(row) for row in result.mappings()]
         profile = await ProfileRepo(db).get_or_create(user)
         result = await db.execute(text("""
-            SELECT EXISTS(SELECT FROM assistant.notion_configs WHERE user_id = :user AND is_active),
-                   EXISTS(SELECT FROM assistant.note_notion_configs WHERE user_id = :user AND is_active)
+            SELECT EXISTS(SELECT FROM assistant.notion_configs WHERE user_id = :user AND is_active)
         """), {"user": user})
-        tasks_notion, notes_notion = result.one()
-    return {"inbox": inbox, "notes": notes, "attachments": attachments, "reminders": reminders,
+        tasks_notion = result.scalar_one()
+    return {"reminders": reminders,
             "features": sorted(profile.enabled_features) if profile else [],
             "timezone": profile.timezone if profile else "Europe/Minsk",
-            "notion": {"tasks": tasks_notion, "notes": notes_notion},
+            "notion": {"tasks": tasks_notion},
             "bot": runtime.settings.bot_username}
-
-
-@router.get("/attachments/{attachment_id}")
-async def attachment(user: Owner, runtime: Runtime, attachment_id: int):
-    async with runtime.sessions.begin() as db:
-        result = await db.execute(text("""
-            SELECT a.content_bytes, a.mime_type FROM assistant.inbox_attachments a
-            JOIN assistant.inbox_items i ON i.id = a.item_id
-            WHERE a.id = :id AND i.user_id = :user
-        """), {"user": user, "id": attachment_id})
-        image = result.first()
-    if not image or image.mime_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
-        raise HTTPException(404)
-    return Response(image.content_bytes, media_type=image.mime_type, headers={
-        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
-    })
-
-
-@router.post("/inbox")
-async def capture(user: Owner, runtime: Runtime, payload: InboxText):
-    async with runtime.sessions.begin() as db:
-        item = await InboxRepo(db).capture_text(user, payload.text, InboxKind.TEXT)
-    return {"id": item.id}
-
-
-@router.post("/inbox/{item_id}")
-async def triage(user: Owner, runtime: Runtime, item_id: int, payload: Triage):
-    async with runtime.sessions.begin() as db:
-        inbox = InboxRepo(db)
-        action = InboxTriageUseCase(TaskRepo(db), NoteRepo(db), ReminderRepo(db),
-                                   inbox, NoteNotionConfigRepo(db))
-        item = await inbox.get(user, item_id)
-        if item is None:
-            raise HTTPException(404)
-        title = payload.title or (item.content or "Запись из входящих").splitlines()[0][:1000]
-        now = datetime.now(timezone.utc)
-        match payload.action:
-            case "task":
-                result = await action.save_as_task(user, item_id, title)
-            case "note":
-                result = await action.save_as_note(user, item_id, title, payload.content if payload.content is not None else item.content)
-            case "reminder":
-                if payload.scheduled_at is None or payload.scheduled_at <= now:
-                    raise HTTPException(422, "Выберите дату и время в будущем")
-                result = await action.save_as_reminder(user, item_id, payload.content or title, payload.scheduled_at)
-            case "defer":
-                result = await action.defer(user, item_id)
-            case "delete":
-                result = await action.start_delete(user, item_id, now)
-            case "undo":
-                result = await inbox.undo_delete(user, item_id, now)
-        if result is None:
-            raise HTTPException(409, "Запись уже обработана")
-    if payload.action == "task":
-        runtime.schedule_sync(user)
-    if payload.action == "note" and result.notion_dirty:
-        runtime.note_sync.schedule_sync(user)
-    return {"ok": True}
 
 
 @router.put("/features/{feature}")
@@ -424,67 +327,11 @@ async def put_habit_value(user: Owner, runtime: Runtime, key: str, day: date, pa
     return {"ok": True}
 
 
-class Clarification(Payload):
-    original: str = Field(min_length=1, max_length=1000)
-    question: str = Field(min_length=1, max_length=1000)
-    answer: str = Field(min_length=1, max_length=1000)
-
-
 async def require_ai(runtime, user):
     async with runtime.sessions() as db:
         enabled = await ProfileRepo(db).is_enabled(user, "ai")
     if not runtime.settings.groq_api_key or not enabled:
         raise HTTPException(422, "Подключите AI-помощник в настройках")
-
-
-@router.post("/inbox/media")
-async def capture_media(request: Request, user: Owner, runtime: Runtime):
-    content_type = request.headers.get("content-type", "").split(";", 1)[0]
-    images = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
-    audio = {"audio/ogg", "audio/webm", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-m4a"}
-    if content_type not in images and content_type not in audio:
-        raise HTTPException(422, "Выберите фото JPEG, PNG, WebP, GIF или аудио")
-    if content_type in audio:
-        await require_ai(runtime, user)
-    data = bytearray()
-    async for chunk in request.stream():
-        if len(data) + len(chunk) > 20 * 1024 * 1024:
-            raise HTTPException(413, "Файл должен быть не больше 20 МБ")
-        data.extend(chunk)
-    if not data:
-        raise HTTPException(422, "Файл пуст")
-    transcript = None
-    if content_type in audio:
-        transcript = await runtime.voice.transcribe(bytes(data), content_type)
-        if not transcript:
-            raise HTTPException(422, "Не удалось разобрать запись")
-    async with runtime.sessions.begin() as db:
-        repo = InboxRepo(db)
-        if transcript:
-            item = await repo.capture_text(user, transcript, InboxKind.VOICE_TRANSCRIPT)
-        else:
-            item = await repo.capture_image(user, None, "photo." + images[content_type], content_type, bytes(data))
-    return {"id": item.id}
-
-
-@router.post("/inbox/{item_id}/analysis")
-async def analyze_inbox(user: Owner, runtime: Runtime, item_id: int):
-    from app.infrastructure.database.repositories.project_repo import ProjectRepo
-
-    await require_ai(runtime, user)
-    async with runtime.sessions() as db:
-        item = await InboxRepo(db).get(user, item_id)
-        if not item or not item.content:
-            raise HTTPException(404)
-        projects = await ProjectRepo(db).list_active(user)
-    return asdict(await runtime.task_analyzer.analyze(item.content, [project.name for project in projects]))
-
-
-@router.post("/clarify")
-async def clarify_task(user: Owner, runtime: Runtime, payload: Clarification):
-    await require_ai(runtime, user)
-    title = await runtime.task_analyzer.reformulate(payload.original, payload.question, payload.answer)
-    return {"title": title[:1000]}
 
 
 @router.post("/tasks/{task_id}/first-step")

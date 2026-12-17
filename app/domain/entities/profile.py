@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-Feature = Literal["notion", "ai", "habits", "projects", "inbox"]
-FEATURES: tuple[Feature, ...] = ("notion", "ai", "habits", "projects", "inbox")
+Feature = Literal["notion", "ai", "habits", "projects"]
+FEATURES: tuple[Feature, ...] = ("notion", "ai", "habits", "projects")
 
 
 @dataclass(frozen=True)

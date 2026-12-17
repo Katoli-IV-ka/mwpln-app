@@ -317,7 +317,6 @@
       if (!data || requested !== generation) return;
       shared = true;
       blocks = normalize(data.blocks);
-      document.querySelector(".assistant-link").hidden = false;
       render();
     } catch (error) {
       status(error.message, refreshBlocks);

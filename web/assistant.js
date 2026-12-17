@@ -2,9 +2,8 @@
   const panel = document.querySelector("#panel");
   const feedback = document.querySelector("#feedback");
   const links = document.querySelectorAll("[data-view]");
-  let view = "inbox";
+  let view = "plan";
   let selectedDay = new Date();
-  let objectURLs = [];
   const dateKey = date => [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
@@ -62,112 +61,6 @@
     container.className = "actions";
     container.append(...buttons);
     return container;
-  }
-
-  function renderAttachments(parent, data, key, id) {
-    for (const file of data.attachments.filter(item => item[key] === id)) {
-      const control = button("Показать фото", async () => {
-        const blob = await planRequest("/api/assistant/attachments/" + file.id, { binary: true });
-        if (!control.isConnected) return;
-        const img = el("img");
-        img.alt = "Фото из входящих";
-        img.src = URL.createObjectURL(blob);
-        objectURLs.push(img.src);
-        control.replaceWith(img);
-      });
-      parent.append(control);
-    }
-  }
-
-  function showInbox(data) {
-    panel.append(form("Сохранить во входящие", "Запись", "", async text => {
-      await request("/inbox", "POST", { text });
-      await refresh();
-    }));
-    const [mediaWrap, media] = input("Фото или аудио", "file");
-    media.accept = "image/jpeg,image/png,image/webp,image/gif,audio/ogg,audio/webm,audio/mpeg,audio/mp4,audio/wav,audio/x-m4a";
-    const upload = button("Добавить файл", async () => {
-      const file = media.files[0];
-      if (!file) return;
-      await planRequest("/api/assistant/inbox/media", {
-        method: "POST", headers: { "Content-Type": file.type }, body: file,
-      });
-      await refresh();
-    });
-    panel.append(mediaWrap, upload);
-    if (!data.inbox.length) panel.append(el("p", "Входящих пока нет."));
-    for (const item of data.inbox) {
-      const card = el("article");
-      card.append(el("p", item.content || "Фото"));
-      renderAttachments(card, data, "item_id", item.id);
-      async function act(action, params = {}) {
-        await request("/inbox/" + item.id, "POST", { action, ...params });
-        await refresh();
-      }
-      function openEditor(type) {
-        const editor = el("form");
-        const [titleLabel, title] = input("Название", "text", (item.content || "Фото").split("\n")[0]);
-        title.required = true;
-        title.maxLength = 1000;
-        editor.append(titleLabel);
-        let details;
-        let schedule;
-        if (type === "task" && item.content && data.features.includes("ai")) {
-          editor.append(button("Уточнить с AI", async () => {
-            const analysis = await request("/inbox/" + item.id + "/analysis", "POST");
-            if (!analysis.question) { message("Формулировка задачи понятна."); return; }
-            const [answerWrap, answer] = input(analysis.question, "text");
-            answer.maxLength = 1000;
-            editor.append(answerWrap, button("Сформулировать", async () => {
-              if (!answer.value.trim()) return;
-              const suggestion = await request("/clarify", "POST", {
-                original: item.content.slice(0, 1000), question: analysis.question, answer: answer.value,
-              });
-              title.value = suggestion.title;
-            }));
-            answer.focus();
-          }));
-        }
-        if (type === "note") {
-          const [wrap, field] = input("Текст заметки", "textarea", item.content || "");
-          details = field;
-          field.maxLength = 8000;
-          editor.append(wrap);
-        }
-        if (type === "reminder") {
-          const [wrap, field] = input("Когда напомнить", "datetime-local");
-          field.required = true;
-          schedule = field;
-          editor.append(wrap);
-        }
-        const submit = el("button", "Сохранить");
-        submit.type = "submit";
-        editor.append(actions(submit, button("Отмена", () => editor.remove())));
-        editor.onsubmit = event => {
-          event.preventDefault();
-          run(submit, () => act(type, {
-            title: title.value, content: details?.value,
-            scheduled_at: schedule ? new Date(schedule.value).toISOString() : undefined,
-          }));
-        };
-        card.querySelector("form")?.remove();
-        card.append(editor);
-        planMotion.enter(editor, { y: 5 });
-        title.focus();
-      }
-      if (item.status === "deletion_pending") {
-        card.append(button("Отменить удаление", () => act("undo")));
-      } else {
-        card.append(actions(
-          button("В задачу", () => openEditor("task")),
-          button("В заметку", () => openEditor("note")),
-          button("Напомнить", () => openEditor("reminder")),
-          button("Отложить", () => act("defer")),
-          button("Удалить", () => act("delete")),
-        ));
-      }
-      panel.append(card);
-    }
   }
 
   function planBlocks(blocks, editable) {
@@ -238,24 +131,21 @@
     }
   }
 
-  function showRecords(data, key) {
-    if (!data[key].length) panel.append(el("p", key === "notes" ? "Заметок пока нет." : "Напоминаний пока нет."));
-    for (const record of data[key]) {
+  function showReminders(data) {
+    if (!data.reminders.length) panel.append(el("p", "Напоминаний пока нет."));
+    for (const record of data.reminders) {
       const card = el("article");
-      if (record.title) card.append(el("h2", record.title));
       if (record.content) card.append(el("p", record.content));
       if (record.scheduled_at) {
         const labels = { scheduled: "Запланировано", delivering: "Отправляется", delivered: "Отправлено", failed: "Ошибка отправки" };
         card.append(el("p", new Date(record.scheduled_at).toLocaleString("ru-RU", { timeZone: data.timezone }) + " · " + (labels[record.status] || record.status)));
       }
-      if (record.notion_dirty) card.append(el("p", "Ожидает отправки в Notion"));
-      if (key === "notes") renderAttachments(card, data, "note_id", record.id);
       panel.append(card);
     }
   }
 
   function showSettings(data) {
-    const names = { ai: "AI-помощник", inbox: "Разбор входящих в боте", habits: "Привычки в боте", projects: "Проекты в боте" };
+    const names = { ai: "AI-помощник", habits: "Привычки в боте", projects: "Проекты в боте" };
     const card = el("div");
     card.className = "settings";
     for (const [feature, name] of Object.entries(names)) {
@@ -272,7 +162,6 @@
     }
     card.append(el("p", "Часовой пояс · " + data.timezone));
     card.append(el("p", "Задачи в Notion · " + (data.notion.tasks ? "Подключены" : "Не подключены")));
-    card.append(el("p", "Заметки в Notion · " + (data.notion.notes ? "Подключены" : "Не подключены")));
     if (/^[A-Za-z0-9_]+$/.test(data.bot)) {
       const link = el("a", "Настроить Notion в чате");
       link.href = "https://t.me/" + data.bot;
@@ -346,8 +235,6 @@
   let loadVersion = 0;
   async function refresh() {
     const version = ++loadVersion;
-    for (const url of objectURLs) URL.revokeObjectURL(url);
-    objectURLs = [];
     panel.replaceChildren();
     message("Загрузка…");
     try {
@@ -356,9 +243,8 @@
       else {
         const data = await request("/workspace");
         if (version !== loadVersion) return;
-        if (view === "inbox") showInbox(data);
-        else if (view === "settings") showSettings(data);
-        else showRecords(data, view);
+        if (view === "settings") showSettings(data);
+        else showReminders(data);
       }
       if (version === loadVersion) {
         planMotion.enter(panel, { y: 6 });

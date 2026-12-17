@@ -47,12 +47,9 @@ def move_day_task(request: Request, user: Owner, payload: day_order.DayMove):
     runtime = request.app.state.assistant
     try:
         with request.app.state.engine.begin() as conn:
-            updated, date_changed = day_order.move(conn, user, payload, integrated=runtime is not None)
+            return day_order.move(conn, user, payload, integrated=runtime is not None)
     except repository.VersionConflict:
         raise HTTPException(409, "План изменился. Обновите список и повторите.") from None
-    if runtime is not None and date_changed:
-        runtime.schedule_sync(user)
-    return updated
 
 
 @router.put("/{task_id}")

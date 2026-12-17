@@ -167,7 +167,7 @@ function renderTasks(list) {
   const calendar = document.querySelector("[data-calendar-grid]");
   const tasks = planTasks.filter((task) => {
     if (home)
-      return (task.date || planDate(new Date())) === window.homeSelectedDate;
+      return task.date === window.homeSelectedDate;
     if (calendar) return task.date === window.calendarSelectedDate;
     return (
       selectedProject() && task.project === projectValue(selectedProject()) &&

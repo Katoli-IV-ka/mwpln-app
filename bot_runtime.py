@@ -32,19 +32,13 @@ from app.infrastructure.notion.task_fetcher import TaskFetcher
 from app.infrastructure.notion.task_updater import TaskUpdater
 from app.infrastructure.sync.notion_sync import NotionSync
 from app.infrastructure.sync.scheduler import SyncScheduler
-from app.infrastructure.sync.note_notion_sync import NoteNotionSync
-from app.infrastructure.sync.note_sync_scheduler import NoteSyncScheduler
-from app.infrastructure.scheduling.inbox_scheduler import InboxScheduler
-from app.infrastructure.notion.note_creator import NoteNotionCreator
-from app.infrastructure.notion.file_uploader import NotionFileUploader
+from app.infrastructure.scheduling.reminder_scheduler import ReminderScheduler
 from app.infrastructure.telegram.rich_messages import RichMessageClient
 from app.transport.handlers import (
     capture,
     commands,
     habit_wizard,
     habits,
-    inbox,
-    note_notion_setup,
     input,
     plan,
     projects,
@@ -84,11 +78,8 @@ class BotRuntime:
     bot: Bot
     dispatcher: Dispatcher
     sync: NotionSync
-    note_sync: NoteNotionSync
     plan_processor: PlanProcessor
     first_step: FirstStepGenerator
-    task_analyzer: TaskAnalyzer
-    voice: VoiceTranscriber
     sessions: async_sessionmaker
     settings: Settings
     loop: asyncio.AbstractEventLoop
@@ -143,15 +134,6 @@ async def start_assistant(settings, database_url, prepare, *, run_workers):
         project_updater=project_updater,
         enabled=settings.sync_enabled,
     )
-    note_notion_sync = NoteNotionSync(
-        session_factory=session_factory,
-        encryption=encryption,
-        notion_factory=notion_factory,
-        creator=NoteNotionCreator(),
-        uploader=NotionFileUploader(notion_version=settings.notion_api_version),
-        enabled=settings.sync_enabled,
-    )
-
     bot = Bot(
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -179,7 +161,6 @@ async def start_assistant(settings, database_url, prepare, *, run_workers):
         task_analyzer=task_analyzer,
         voice_transcriber=voice_transcriber,
         notion_sync=notion_sync,
-        note_notion_sync=note_notion_sync,
     )
 
     # Регистрация роутеров: capture ловит любой текст без команды,
@@ -196,8 +177,6 @@ async def start_assistant(settings, database_url, prepare, *, run_workers):
     dp.include_router(plan.router)
     dp.include_router(profile.router)
     dp.include_router(sync.router)
-    dp.include_router(note_notion_setup.router)
-    dp.include_router(inbox.router)
     dp.include_router(commands.router)
     dp.include_router(capture.router)
 
@@ -206,17 +185,11 @@ async def start_assistant(settings, database_url, prepare, *, run_workers):
         session_factory=session_factory,
         interval_seconds=settings.sync_poll_interval_seconds,
     )
-    inbox_scheduler = InboxScheduler(
+    reminder_scheduler = ReminderScheduler(
         bot=bot,
         session_factory=session_factory,
         interval_seconds=settings.reminder_poll_interval_seconds,
     )
-    note_sync_scheduler = NoteSyncScheduler(
-        note_notion_sync,
-        session_factory,
-        interval_seconds=settings.sync_poll_interval_seconds,
-    )
-
     try:
         async with ClientSession() as rich_session:
             dp.workflow_data["rich_messages"] = RichMessageClient(settings.bot_token, rich_session)
@@ -231,17 +204,15 @@ async def start_assistant(settings, database_url, prepare, *, run_workers):
             if run_workers:
                 if settings.sync_enabled:
                     scheduler.start()
-                    note_sync_scheduler.start()
-                inbox_scheduler.start()
+                reminder_scheduler.start()
             yield BotRuntime(
-                bot, dp, notion_sync, note_notion_sync, plan_processor, first_step_generator,
-                task_analyzer, voice_transcriber, session_factory, settings, asyncio.get_running_loop(),
+                bot, dp, notion_sync, plan_processor, first_step_generator,
+                session_factory, settings, asyncio.get_running_loop(),
             )
     finally:
         await scheduler.stop()
         await notion_sync.stop()
-        await note_sync_scheduler.stop()
-        await inbox_scheduler.stop()
+        await reminder_scheduler.stop()
         await bot.session.close()
         await llm_client.close()
         await voice_transcriber.close()

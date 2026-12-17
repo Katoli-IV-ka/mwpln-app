@@ -8,13 +8,12 @@ from datetime import datetime, timedelta, timezone
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 
-from app.infrastructure.database.repositories.inbox_repo import InboxRepo
 from app.infrastructure.database.repositories.reminder_repo import ReminderRepo
 
 logger = logging.getLogger(__name__)
 
 
-class InboxScheduler:
+class ReminderScheduler:
     def __init__(
         self,
         bot: Bot,
@@ -31,7 +30,7 @@ class InboxScheduler:
     def start(self) -> None:
         if self._task is None:
             self._task = asyncio.create_task(self._loop())
-            logger.info("Inbox scheduler started, interval=%ds", self._interval)
+            logger.info("Reminder scheduler started, interval=%ds", self._interval)
 
     async def stop(self) -> None:
         if self._task is None:
@@ -42,14 +41,12 @@ class InboxScheduler:
         except asyncio.CancelledError:
             pass
         self._task = None
-        logger.info("Inbox scheduler stopped")
+        logger.info("Reminder scheduler stopped")
 
     async def run_once(self) -> None:
         now = self._clock()
         async with self._session_factory() as session:
-            inbox_repo = InboxRepo(session)
             reminder_repo = ReminderRepo(session)
-            await inbox_repo.purge_expired_deletions(now)
             reminders = await reminder_repo.claim_due(now)
             await session.commit()
 
@@ -80,4 +77,4 @@ class InboxScheduler:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("Inbox scheduler iteration failed")
+                logger.exception("Reminder scheduler iteration failed")

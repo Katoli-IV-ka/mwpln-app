@@ -18,8 +18,6 @@ from aiogram.types import (
 
 from app import messages
 from app.domain.entities.task import Task
-from app.domain.entities.inbox import InboxKind
-from app.infrastructure.database.repositories.inbox_repo import InboxRepo
 from app.infrastructure.database.repositories.task_repo import TaskRepo
 from app.infrastructure.database.repositories.user_repo import UserRepo
 from app.infrastructure.database.repositories.profile_repo import ProfileRepo
@@ -98,7 +96,6 @@ async def on_voice_message(
     profile_repo: ProfileRepo,
     voice_transcriber: VoiceTranscriber,
     project_repo: ProjectRepo,
-    inbox_repo: InboxRepo,
 ) -> None:
     if not message.voice or not message.from_user:
         return
@@ -117,12 +114,6 @@ async def on_voice_message(
 
     if not text:
         await message.answer(messages.Capture.VOICE_RETRY)
-        return
-
-    if await profile_repo.is_enabled(message.from_user.id, "inbox"):
-        await user_repo.get_or_create(message.from_user.id, message.from_user.username)
-        await inbox_repo.capture_text(message.from_user.id, text, InboxKind.VOICE_TRANSCRIPT)
-        await message.answer(messages.Inbox.CAPTURED)
         return
 
     await _show_preview(
@@ -144,18 +135,11 @@ async def on_free_text(
     task_analyzer: TaskAnalyzer,
     profile_repo: ProfileRepo,
     project_repo: ProjectRepo,
-    inbox_repo: InboxRepo,
 ) -> None:
-    if not message.text or not message.from_user or message.text.startswith("/"):
+    if not message.from_user or not message.text or message.text.startswith("/"):
         return
-
-    if await profile_repo.is_enabled(message.from_user.id, "inbox"):
-        text = message.text.strip()
-        if not text:
-            return
-        await user_repo.get_or_create(message.from_user.id, message.from_user.username)
-        await inbox_repo.capture_text(message.from_user.id, text, InboxKind.TEXT)
-        await message.answer(messages.Inbox.CAPTURED)
+    text = message.text.strip()
+    if not text:
         return
 
     await _show_preview(
@@ -166,40 +150,8 @@ async def on_free_text(
         task_analyzer,
         profile_repo,
         project_repo,
-        message.text.strip(),
+        text,
     )
-
-
-@router.message(F.photo, StateFilter(default_state))
-async def on_photo_message(
-    message: Message,
-    user_repo: UserRepo,
-    profile_repo: ProfileRepo,
-    inbox_repo: InboxRepo,
-) -> None:
-    if not message.from_user or not message.photo:
-        return
-    if not await profile_repo.is_enabled(message.from_user.id, "inbox"):
-        return
-
-    try:
-        photo = message.photo[-1]
-        telegram_file = await message.bot.get_file(photo.file_id)
-        buffer = BytesIO()
-        await message.bot.download(telegram_file, destination=buffer)
-        await user_repo.get_or_create(message.from_user.id, message.from_user.username)
-        await inbox_repo.capture_image(
-            message.from_user.id,
-            message.caption.strip() if message.caption else None,
-            f"telegram-photo-{photo.file_unique_id}.jpg",
-            "image/jpeg",
-            buffer.getvalue(),
-        )
-    except Exception:
-        logger.exception("Inbox image capture failed")
-        await message.answer(messages.Inbox.IMAGE_RETRY)
-        return
-    await message.answer(messages.Inbox.CAPTURED)
 
 
 async def _show_preview(

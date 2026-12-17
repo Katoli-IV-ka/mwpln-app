@@ -9,17 +9,17 @@
 }
 
 /* Independent scale keeps the existing icon transforms and layout intact. */
-:is(button, .od-nav a, .assistant-link, summary) {
+:is(button, .od-nav a, summary) {
   transition: scale var(--motion-press) var(--motion-out),
               opacity var(--motion-feedback) var(--motion-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  :is(button:not(:disabled), .od-nav a, .assistant-link, summary):hover {
+  :is(button:not(:disabled), .od-nav a, summary):hover {
     scale: 1.035;
   }
   :is(.heatmap-cell, .calendar-project-dots):hover { scale: 1; }
 }
-:is(button:not(:disabled), .od-nav a, .assistant-link, summary):active,
+:is(button:not(:disabled), .od-nav a, summary):active,
 [role="checkbox"]:active {
   scale: .95;
 }
@@ -70,21 +70,21 @@ button:disabled:not(.heatmap-cell) { opacity: .48; }
 
   :is(.composer-options, .composer-mic, .composer-send, .composer-footer,
       .habit-view-actions > button,
-      .task-details-meta > button, .assistant-link, .save-status, .period-empty) {
+      .task-details-meta > button, .save-status, .period-empty) {
     transition: scale var(--motion-press) var(--motion-out),
                 opacity var(--motion-feedback) var(--motion-out),
                 display var(--motion-feedback) allow-discrete;
   }
   :is(.composer-options, .composer-mic, .composer-send, .composer-footer,
       .habit-view-actions > button,
-      .task-details-meta > button, .assistant-link, .save-status, .period-empty)[hidden] {
+      .task-details-meta > button, .save-status, .period-empty)[hidden] {
     opacity: 0;
     pointer-events: none;
   }
   @starting-style {
     :is(.composer-options, .composer-mic, .composer-send, .composer-footer,
         .habit-view-actions > button,
-        .task-details-meta > button, .assistant-link, .save-status, .period-empty):not([hidden]) {
+        .task-details-meta > button, .save-status, .period-empty):not([hidden]) {
       opacity: 0;
     }
   }
@@ -143,5 +143,5 @@ button:disabled:not(.heatmap-cell) { opacity: .48; }
     transition: none !important;
   }
   details::details-content { transition: none !important; }
-  :is(button, .od-nav a, .assistant-link, summary):is(:hover, :active) { scale: none; }
+  :is(button, .od-nav a, summary):is(:hover, :active) { scale: none; }
 }

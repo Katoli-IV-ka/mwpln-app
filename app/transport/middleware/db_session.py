@@ -19,10 +19,6 @@ from app.infrastructure.database.repositories.profile_repo import ProfileRepo
 from app.infrastructure.database.repositories.plan_draft_repo import PlanDraftRepo
 from app.infrastructure.database.repositories.project_mapping_repo import ProjectMappingRepo
 from app.infrastructure.database.repositories.project_repo import ProjectRepo
-from app.infrastructure.database.repositories.inbox_repo import InboxRepo
-from app.infrastructure.database.repositories.note_repo import NoteRepo
-from app.infrastructure.database.repositories.reminder_repo import ReminderRepo
-from app.infrastructure.database.repositories.note_notion_config_repo import NoteNotionConfigRepo
 
 
 class NotionSyncAfterCommit:
@@ -81,10 +77,6 @@ class DbSessionMiddleware(BaseMiddleware):
             data["plan_draft_repo"] = PlanDraftRepo(session)
             data["project_repo"] = ProjectRepo(session)
             data["project_mapping_repo"] = ProjectMappingRepo(session)
-            data["inbox_repo"] = InboxRepo(session)
-            data["note_repo"] = NoteRepo(session)
-            data["reminder_repo"] = ReminderRepo(session)
-            data["note_notion_config_repo"] = NoteNotionConfigRepo(session)
             try:
                 result = await handler(event, data)
                 await session.commit()

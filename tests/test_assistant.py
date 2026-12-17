@@ -89,22 +89,77 @@ class AssistantIntegration(unittest.TestCase):
             self.assertEqual(app.delete("/api/tasks/" + task_id, headers={"X-Task-Version": "2"}).status_code, 204)
             self.assertEqual(app.get("/api/tasks").json(), [])
 
-    def test_inbox_plan_and_user_isolation(self):
+    def test_removed_triage_keeps_task_inbox_and_description(self):
+        from aiogram.types import Message
+        from sqlalchemy import text
+
         os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
         with self.client() as app:
-            result = app.post("/api/assistant/inbox", json={"text": "Новая заметка"})
-            self.assertEqual(result.status_code, 200, result.text)
-            item = result.json()["id"]
-            self.assertEqual(app.post(f"/api/assistant/inbox/{item}", json={"action": "note"},
-                                      headers=auth(self.user + 1)).status_code, 404)
-            converted = app.post(f"/api/assistant/inbox/{item}", json={"action": "note", "title": "Проверка"})
-            self.assertEqual(converted.status_code, 200, converted.text)
-            self.assertEqual(app.get("/api/assistant/workspace").json()["notes"][0]["title"], "Проверка")
-            self.assertEqual(app.get("/api/assistant/workspace", headers=auth(self.user + 1)).json()["notes"], [])
+            self.assertNotIn('class="assistant-link"', app.get("/").text)
+            page = app.get("/assistant.html").text
+            self.assertNotIn('data-view="inbox"', page)
+            self.assertNotIn('data-view="notes"', page)
+            projects = app.get("/api/projects").json()
+            self.assertIn("inbox", {item["id"] for item in projects["projects"]})
+            with app.app.state.engine.begin() as conn:
+                conn.execute(text("""
+                    INSERT INTO assistant.user_features (user_id, feature, enabled)
+                    VALUES (:user, 'inbox', true)
+                """), {"user": self.user})
+            saved = app.put("/api/tasks/" + str(uuid4()), headers={"X-Task-Version": "0"},
+                            json={"text": "Входящая задача", "description": "Описание задачи"})
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["project"], "")
+            self.assertEqual(app.get("/api/tasks").json()[0]["description"], "Описание задачи")
+            workspace = app.get("/api/assistant/workspace").json()
+            self.assertTrue({"inbox", "notes", "attachments"}.isdisjoint(workspace))
+            self.assertNotIn("inbox", workspace["features"])
+            self.assertEqual(app.put("/api/assistant/features/inbox", json={"enabled": True}).status_code, 422)
+            api_paths = {route.path for route in app.app.routes}
+            self.assertFalse(any(path.startswith(("/api/assistant/inbox", "/api/assistant/attachments"))
+                                 for path in api_paths))
 
+            sent = Message.model_validate({
+                "message_id": 2, "date": int(datetime.now(timezone.utc).timestamp()),
+                "chat": {"id": self.user, "type": "private"},
+            })
+            message = {"message_id": 1, "date": int(datetime.now(timezone.utc).timestamp()),
+                       "chat": {"id": self.user, "type": "private"},
+                       "from": {"id": self.user, "is_bot": False, "first_name": "Tester"}}
+            headers = {"X-Telegram-Bot-Api-Secret-Token": "webhook-test"}
+            with patch.object(app.app.state.assistant.bot.session, "make_request",
+                              new_callable=AsyncMock, return_value=sent) as send:
+                result = app.post("/telegram/webhook", headers=headers, json={
+                    "update_id": self.user,
+                    "message": {**message, "text": "/settings",
+                                "entities": [{"type": "bot_command", "offset": 0, "length": 9}]},
+                })
+                self.assertEqual(result.status_code, 204)
+                settings = send.await_args.args[1]
+                self.assertNotIn("inbox", str(settings.reply_markup))
+                result = app.post("/telegram/webhook", headers=headers, json={
+                    "update_id": self.user + 1, "message": {**message, "text": "Обычная задача"},
+                })
+                self.assertEqual(result.status_code, 204)
+                preview = send.await_args.args[1]
+                self.assertIn("cap_add", str(preview.reply_markup))
+                send.reset_mock()
+                result = app.post("/telegram/webhook", headers=headers, json={
+                    "update_id": self.user + 2, "message": {**message, "photo": [
+                        {"file_id": "photo", "file_unique_id": "photo-unique", "width": 1, "height": 1}
+                    ]},
+                })
+                self.assertEqual(result.status_code, 204)
+                send.assert_not_awaited()
+
+    def test_plan_and_user_isolation(self):
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
             result = app.post("/api/assistant/plan/draft", json={"date": "2026-12-16", "text": "Утро\n- Сделать задачу"})
             self.assertEqual(result.status_code, 200, result.text)
             draft = result.json()
+            self.assertIsNone(app.get("/api/assistant/plan/2026-12-16",
+                                      headers=auth(self.user + 1)).json()["draft"])
             result = app.post(f"/api/assistant/plan/draft/{draft['id']}/confirm", json={"revision": draft["revision"]})
             self.assertEqual(result.status_code, 200, result.text)
             item = result.json()["blocks"][0]["items"][0]
@@ -350,6 +405,15 @@ class AssistantIntegration(unittest.TestCase):
                 saved = app.put("/api/tasks/" + task, json={"date": day, "text": title},
                                 headers={"X-Task-Version": "0"})
                 self.assertEqual(saved.status_code, 200, saved.text)
+            for excluded_date in ("", "2026-12-17"):
+                excluded = str(uuid4())
+                stored = app.put("/api/tasks/" + excluded, json={"date": excluded_date, "text": "Другая задача"},
+                                 headers={"X-Task-Version": "0"})
+                self.assertEqual(stored.status_code, 200, stored.text)
+                move = {"day": day, "task_id": excluded, "version": 1, "block": "", "before": second}
+                self.assertEqual(app.post("/api/tasks/day-order", json=move).status_code, 409)
+                move.update(task_id=first, before=excluded)
+                self.assertEqual(app.post("/api/tasks/day-order", json=move).status_code, 409)
             payload = {"day": day, "task_id": first, "version": 1, "block": "", "before": second}
             reordered = app.post("/api/tasks/day-order", json=payload)
             self.assertEqual(reordered.status_code, 200, reordered.text)

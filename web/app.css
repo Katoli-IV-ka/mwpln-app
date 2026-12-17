@@ -527,13 +527,6 @@ select,
 .habit-list [data-habit-edit]:focus-visible { outline: 2px solid #718a72; outline-offset: 2px; }
 
 
-.assistant-link {
-  align-self: flex-start;
-  color: #55595f;
-  padding: 4px 10px;
-  font: 600 12px/20px Manrope, system-ui, sans-serif;
-}
-
 .calendar-project-dots {
   position: absolute;
   left: 7px;

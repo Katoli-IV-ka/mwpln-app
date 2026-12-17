@@ -9,9 +9,7 @@ from app.infrastructure.database.repositories.config_repo import ConfigRepo
 from app.infrastructure.database.repositories.profile_repo import ProfileRepo
 from app.infrastructure.database.repositories.token_repo import TokenRepo
 from app.infrastructure.database.repositories.user_repo import UserRepo
-from app.infrastructure.database.repositories.note_notion_config_repo import NoteNotionConfigRepo
 from app.messages import NotionSetup, Settings
-from aiogram.fsm.context import FSMContext
 from app.transport.settings_navigation import rows_of, with_parent_back
 
 router = Router()
@@ -21,14 +19,12 @@ _DETAILS = {
     "ai": "AI сможет улучшать формулировки задач, предлагать следующий шаг и помогать с планированием.",
     "habits": "Отмечайте регулярные действия и следите за сериями.",
     "projects": "Группируйте задачи по направлениям работы.",
-    "inbox": "Сохраняйте мысли без создания задач и разбирайте их позже.",
 }
 _LABELS = {
     "notion": "Notion",
     "ai": "AI-помощник",
     "habits": "Привычки",
     "projects": "Проекты",
-    "inbox": "Разбор входящих",
 }
 
 
@@ -49,7 +45,7 @@ def _menu_text(enabled: frozenset[Feature]) -> str:
 
 
 def _detail(
-    feature: Feature, enabled: bool, notes_notion_enabled: bool = False
+    feature: Feature, enabled: bool
 ) -> tuple[str, InlineKeyboardMarkup]:
     if feature == "notion":
         return notion_detail(enabled)
@@ -59,17 +55,6 @@ def _detail(
             rows.insert(0, [InlineKeyboardButton(text="Управлять привычками", callback_data="habit_manage_open")])
         if feature == "projects":
             rows.insert(0, [InlineKeyboardButton(text="Управлять проектами", callback_data="projects_open")])
-        if feature == "inbox":
-            rows.insert(0, [InlineKeyboardButton(text="Разобрать входящие", callback_data="inbox_open")])
-            rows.insert(1, [InlineKeyboardButton(
-                text=("Изменить базу заметок Notion" if notes_notion_enabled else "Подключить базу заметок Notion"),
-                callback_data="notes_setup:start",
-            )])
-            if notes_notion_enabled:
-                rows.insert(2, [InlineKeyboardButton(
-                    text="Отключить синхронизацию заметок",
-                    callback_data="notes_setup:disable",
-                )])
         status = "Сейчас включено. Данные сохранятся, если выключить функцию."
     else:
         rows = [[InlineKeyboardButton(text="Подключить", callback_data=f"profile_enable:{feature}")]]
@@ -136,7 +121,6 @@ async def on_profile_open(callback: CallbackQuery, user_repo: UserRepo, profile_
 async def on_feature(
     callback: CallbackQuery,
     profile_repo: ProfileRepo,
-    note_notion_config_repo: NoteNotionConfigRepo,
 ) -> None:
     if not callback.data or not callback.message:
         await callback.answer()
@@ -146,11 +130,7 @@ async def on_feature(
         await callback.answer()
         return
     enabled = await profile_repo.is_enabled(callback.from_user.id, feature)
-    notes_notion_enabled = (
-        await note_notion_config_repo.has_active_config(callback.from_user.id)
-        if feature == "inbox" else False
-    )
-    text, keyboard = _detail(feature, enabled, notes_notion_enabled)
+    text, keyboard = _detail(feature, enabled)
     await callback.message.edit_text(text, reply_markup=keyboard)
     await callback.answer()
 
@@ -161,8 +141,6 @@ async def on_feature_toggle(
     profile_repo: ProfileRepo,
     config_repo: ConfigRepo,
     token_repo: TokenRepo,
-    state: FSMContext | None = None,
-    note_notion_config_repo: NoteNotionConfigRepo | None = None,
 ) -> None:
     if not callback.data or not callback.message:
         await callback.answer()
@@ -177,11 +155,7 @@ async def on_feature_toggle(
     enabled = action == "profile_enable"
     if feature == "notion" and not enabled:
         await config_repo.deactivate_all(callback.from_user.id)
-        if (
-            note_notion_config_repo is None
-            or not await note_notion_config_repo.has_active_config(callback.from_user.id)
-        ):
-            await token_repo.delete_token(callback.from_user.id)
+        await token_repo.delete_token(callback.from_user.id)
     await profile_repo.set_feature(callback.from_user.id, feature, enabled)
     if enabled and feature == "projects":
         await callback.message.answer("Проекты включены.", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
