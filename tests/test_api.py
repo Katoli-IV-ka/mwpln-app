@@ -67,7 +67,7 @@ class TaskAPI(unittest.TestCase):
         project = {"name": "Планы", "color": "#738fba", "excludeStats": True, "description": "На год"}
         result = change("POST", "", 0, json=project).json()
         item = result["projects"][-1]
-        self.assertEqual(item, {**project, "id": item["id"]})
+        self.assertEqual(item, {**project, "id": item["id"], "hidden": False})
         path = "/" + item["id"]
         self.assertEqual(change("POST", "", 1, json={**project, "name": " планы "}).status_code, 409)
         self.assertEqual(change("PUT", path, 0, json=project).status_code, 409)

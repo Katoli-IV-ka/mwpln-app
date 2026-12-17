@@ -23,6 +23,7 @@ class Project(BaseModel):
     description: str = Field(default="", max_length=200)
     color: str = Field(pattern=r"^#[0-9a-f]{6}$")
     excludeStats: bool = False
+    hidden: bool = False
 
 
 def snapshot(conn, user, projects, version):

@@ -3,20 +3,19 @@
 function selectProject(id) {
   filterId = id;
   const project = selectedProject();
-  composer.elements.project.value = projectValue(project);
-  document
-    .querySelectorAll(".project-filter")
-    .forEach((button) =>
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.project === id),
-      ),
-    );
-  document.querySelector("[data-project-heading] strong").textContent =
-    project.name;
-  document
-    .querySelector("[data-project-tasks]")
-    .setAttribute("aria-label", "Задачи проекта " + project.name);
+  filterId = project?.id;
+  const heading = document.querySelector("[data-project-heading]");
+  heading.hidden = !project;
+  document.querySelector("[data-project-tasks]").setAttribute(
+    "aria-label", project ? "Задачи проекта " + project.name : "Задачи проектов",
+  );
+  if (project) {
+    composer.elements.project.value = projectValue(project);
+    heading.querySelector("strong").textContent = project.name;
+  }
+  document.querySelectorAll(".project-filter").forEach((button) =>
+    button.setAttribute("aria-pressed", String(button.dataset.project === filterId)),
+  );
   document.dispatchEvent(new Event("project-selection-change"));
 }
 
@@ -45,11 +44,13 @@ function selectProject(id) {
         row.className = "project-settings-row";
         row.dataset.settingsProject = project.id;
         const count = counts.get(projectValue(project)) || 0;
-        const select = projectRow(project, count);
+        const select = projectRow(project, project.hidden ? "Скрыт" : count);
+        select.disabled = !!project.hidden;
         select.className = "project-settings-select";
         select.setAttribute(
           "aria-label",
-          "Показать задачи проекта " + project.name + ", задач: " + count,
+          project.hidden ? project.name + ", скрыт"
+            : "Показать задачи проекта " + project.name + ", задач: " + count,
         );
         select.onclick = () => {
           closePanel(false);
@@ -74,7 +75,7 @@ function selectProject(id) {
     const legend = document.querySelector(".chart-legend");
     let index = 0;
     legend.replaceChildren(
-      ...projects.map((project) => {
+      ...visibleProjects().map((project) => {
         const button = projectRow(
           project,
           project.excludeStats ? "не в статистике" : "—",
@@ -181,6 +182,7 @@ function selectProject(id) {
     fields.name.value = project?.name || "";
     fields.description.value = project?.description || "";
     fields.excludeStats.checked = !!project?.excludeStats;
+    fields.hideProject.checked = !!project?.hidden;
     setColor(project?.color || "#c97052");
     remove.hidden = !project || project.id === "inbox";
     form.querySelector("h2").textContent = project
@@ -222,6 +224,7 @@ function selectProject(id) {
       description: fields.description.value.trim(),
       color: fields.color.value,
       excludeStats: fields.excludeStats.checked,
+      hidden: fields.hideProject.checked,
     };
     if (!deleting && !project.name) {
       fields.name.focus();

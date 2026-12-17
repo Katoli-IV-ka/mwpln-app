@@ -137,11 +137,11 @@
               : "")
           : "");
     }
-    function showProjectList(value) {
+    function showProjectList(value, options = projects) {
       const counts = projectCounts();
       const list = projectPanel.querySelector(".composer-project-list");
       list.replaceChildren(
-        ...projects.map((project) => {
+        ...options.map((project) => {
           const key = projectValue(project);
           const button = projectRow(project, counts.get(key) || 0);
           button.dataset.composerProject = key;
@@ -363,7 +363,7 @@
       close();
       editTarget = request;
       if (request.field === "project") {
-        showProjectList(request.value);
+        showProjectList(request.value, request.options);
       } else {
         draft = request.value || "";
         datePanel.querySelector("[data-composer-time]").value =

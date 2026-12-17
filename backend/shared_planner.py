@@ -42,13 +42,14 @@ def ensure_user(conn, user):
             """, user=user, inbox=json.dumps(project), version=catalog.version if catalog else 0)
         else:
             rows(conn, """
-                INSERT INTO assistant.projects (user_id, web_id, name, color, description, exclude_stats)
-                VALUES (:user, :id, :name, :color, :description, :excludeStats)
+                INSERT INTO assistant.projects (user_id, web_id, name, color, description, exclude_stats, hidden)
+                VALUES (:user, :id, :name, :color, :description, :excludeStats, :hidden)
                 ON CONFLICT (user_id, name) DO UPDATE
                     SET web_id = excluded.web_id, color = excluded.color,
-                        description = excluded.description, exclude_stats = excluded.exclude_stats
+                        description = excluded.description, exclude_stats = excluded.exclude_stats,
+                        hidden = excluded.hidden
                 RETURNING id
-            """, user=user, **project)
+            """, user=user, **{"hidden": False, **project})
     rows(conn, """
         INSERT INTO assistant.tasks
           (user_id, web_id, version, title, description, project_id, due_date, scheduled_start,
@@ -165,7 +166,7 @@ def snapshot(conn, user):
     """, user=user).one()
     projects = [state.inbox or DEFAULTS[0]]
     projects.extend(dict(project) for project in rows(conn, """
-        SELECT web_id AS id, name, color, description, exclude_stats AS "excludeStats", emoji
+        SELECT web_id AS id, name, color, description, exclude_stats AS "excludeStats", hidden, emoji
         FROM assistant.projects WHERE user_id = :user AND NOT is_archived ORDER BY id
     """, user=user))
     return {"version": state.project_version, "projects": projects, "tasks": tasks(conn, user)}
@@ -189,10 +190,11 @@ def change_project(conn, user, version, key, project):
         """, user=user, inbox=json.dumps({"id": key, **project.model_dump()}))
     elif not key:
         rows(conn, """
-            INSERT INTO assistant.projects (user_id, name, color, description, exclude_stats)
-            VALUES (:user, :name, :color, :description, :excludeStats)
+            INSERT INTO assistant.projects (user_id, name, color, description, exclude_stats, hidden)
+            VALUES (:user, :name, :color, :description, :excludeStats, :hidden)
             ON CONFLICT (user_id, name) DO UPDATE SET is_archived = false, color = excluded.color,
-                description = excluded.description, exclude_stats = excluded.exclude_stats RETURNING id
+                description = excluded.description, exclude_stats = excluded.exclude_stats,
+                hidden = excluded.hidden RETURNING id
         """, user=user, **project.model_dump())
     elif project:
         if rows(conn, """
@@ -201,7 +203,7 @@ def change_project(conn, user, version, key, project):
             raise HTTPException(409, "Проект с таким названием уже существует")
         changed = rows(conn, """
             UPDATE assistant.projects SET name = :name, color = :color, description = :description,
-                exclude_stats = :excludeStats WHERE user_id = :user AND web_id = :key RETURNING id
+                exclude_stats = :excludeStats, hidden = :hidden WHERE user_id = :user AND web_id = :key RETURNING id
         """, user=user, key=key, **project.model_dump()).one()
         if old["name"] != project.name:
             rows(conn, """

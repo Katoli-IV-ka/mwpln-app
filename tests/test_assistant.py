@@ -89,6 +89,25 @@ class AssistantIntegration(unittest.TestCase):
             self.assertEqual(app.delete("/api/tasks/" + task_id, headers={"X-Task-Version": "2"}).status_code, 204)
             self.assertEqual(app.get("/api/tasks").json(), [])
 
+    def test_project_visibility_keeps_tasks_and_can_be_restored(self):
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            task = app.put("/api/tasks/" + str(uuid4()), json={"text": "Макет", "project": "Дизайн"},
+                           headers={"X-Task-Version": "0"})
+            self.assertEqual(task.status_code, 200, task.text)
+            state = app.get("/api/projects").json()
+            for key in ("design", "inbox"):
+                project = next(item for item in state["projects"] if item["id"] == key)
+                fields = {field: project[field] for field in ("name", "color", "description", "excludeStats")}
+                for hidden in (True, False):
+                    result = app.put("/api/projects/" + key, json={**fields, "hidden": hidden},
+                                     headers={"X-Project-Version": str(state["version"])})
+                    self.assertEqual(result.status_code, 200, result.text)
+                    state = app.get("/api/projects").json()
+                    saved = next(item for item in state["projects"] if item["id"] == key)
+                    self.assertEqual(saved["hidden"], hidden)
+                    self.assertEqual(state["tasks"], [task.json()])
+
     def test_removed_triage_keeps_task_inbox_and_description(self):
         from aiogram.types import Message
         from sqlalchemy import text

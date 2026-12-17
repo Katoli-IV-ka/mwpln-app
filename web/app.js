@@ -54,8 +54,13 @@ function projectValue(project) {
   return project.id === "inbox" ? "" : project.name;
 }
 
+function visibleProjects() {
+  return projects.filter((project) => !project.hidden);
+}
+
 function selectedProject() {
-  return projects.find((p) => p.id === filterId) || projects[0];
+  const available = visibleProjects();
+  return available.find((project) => project.id === filterId) || available[0];
 }
 
 function projectRow(project, count) {
@@ -85,10 +90,10 @@ function applySnapshot(data, selectId) {
   projects = data.projects;
   projectVersion = data.version;
   if (selectId) filterId = selectId;
-  filterId = selectedProject().id;
+  if (projectPage) filterId = selectedProject()?.id;
   const chosen =
     selectId || (!previous && projectPage)
-      ? selectedProject()
+      ? selectedProject() || projects[0]
       : projects.find((p) => p.id === previous?.id) || projects[0];
   select.replaceChildren(
     ...projects.map(
@@ -165,12 +170,13 @@ function renderTasks(list) {
     .forEach((row) => row.remove());
   const home = document.querySelector("[data-home-tasks]");
   const calendar = document.querySelector("[data-calendar-grid]");
+  const project = home || calendar ? null : selectedProject();
   const tasks = planTasks.filter((task) => {
     if (home)
       return task.date === window.homeSelectedDate;
     if (calendar) return task.date === window.calendarSelectedDate;
     return (
-      selectedProject() && task.project === projectValue(selectedProject()) &&
+      project && task.project === projectValue(project) &&
       task.completed === showCompletedTasks
     );
   });
@@ -389,7 +395,8 @@ function renderTasks(list) {
   const empty = document.querySelector("[data-no-project-tasks]");
   if (empty) {
     empty.hidden = tasks.length > 0;
-    empty.textContent = showCompletedTasks
+    if (projectPage && !project) empty.textContent = "Все проекты скрыты. Их можно вернуть в настройках.";
+    else empty.textContent = showCompletedTasks
       ? "Сделанных задач в этом проекте пока нет."
       : "Активных задач в этом проекте пока нет.";
   }
@@ -511,8 +518,9 @@ document.addEventListener("click", (event) => {
         detail: {
           field: "project",
           value: projectValue(selectedProject()),
+          options: visibleProjects(),
           apply(value) {
-            selectProject(projects.find((p) => projectValue(p) === value).id);
+            selectProject(visibleProjects().find((p) => projectValue(p) === value)?.id);
           },
         },
       }),

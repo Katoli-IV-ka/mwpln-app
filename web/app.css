@@ -541,7 +541,20 @@ select,
   border-radius: 50%;
 }
 
-.habit-settings-trigger svg, .project-settings-gear svg { display: block; }
+.habit-settings-trigger,
+.project-settings-gear {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  min-width: 28px;
+  min-height: 24px;
+}
+.settings-gear-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
 .settings-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .settings-actions .project-settings-close { margin-left: 0; }
 

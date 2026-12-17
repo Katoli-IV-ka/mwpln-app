@@ -43,7 +43,7 @@
       days = Math.round((last - first) / 86400000) + 1,
       mode = days <= 14 ? "day" : days <= 62 ? "week" : "month",
       all = [];
-    const included = projects.filter((p) => !p.excludeStats);
+    const included = visibleProjects().filter((p) => !p.excludeStats);
     const size = included.length;
     const indices = new Map(included.map((p, i) => [projectValue(p), i]));
     for (const task of planTasks) {
