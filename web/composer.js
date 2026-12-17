@@ -137,7 +137,8 @@
               : "")
           : "");
     }
-    function showProjectList(value, options = projects) {
+    function showProjectList(value) {
+      const options = visibleProjects();
       const counts = projectCounts();
       const list = projectPanel.querySelector(".composer-project-list");
       list.replaceChildren(
@@ -149,6 +150,12 @@
           return button;
         }),
       );
+      if (!options.length) {
+        const empty = document.createElement("p");
+        empty.className = "period-empty";
+        empty.textContent = "Все проекты скрыты. Их можно вернуть в настройках.";
+        list.append(empty);
+      }
       projectPanel.hidden = false;
       projectToggle.setAttribute("aria-expanded", "true");
       list.querySelector("[aria-pressed=true]")?.focus();
@@ -363,7 +370,7 @@
       close();
       editTarget = request;
       if (request.field === "project") {
-        showProjectList(request.value, request.options);
+        showProjectList(request.value);
       } else {
         draft = request.value || "";
         datePanel.querySelector("[data-composer-time]").value =
@@ -379,7 +386,10 @@
         datePanel.querySelector("[data-composer-step]").focus();
       }
     });
-    document.addEventListener("projects-loaded", sync);
+    document.addEventListener("projects-loaded", () => {
+      sync();
+      if (!projectPanel.hidden) showProjectList(editTarget?.value ?? form.elements.project.value);
+    });
     document.addEventListener("project-selection-change", sync);
     document.addEventListener("home-date-change", sync);
     document.addEventListener("calendar-date-change", sync);

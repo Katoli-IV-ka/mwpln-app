@@ -91,16 +91,18 @@ function applySnapshot(data, selectId) {
   projectVersion = data.version;
   if (selectId) filterId = selectId;
   if (projectPage) filterId = selectedProject()?.id;
-  const chosen =
-    selectId || (!previous && projectPage)
-      ? selectedProject() || projects[0]
-      : projects.find((p) => p.id === previous?.id) || projects[0];
-  select.replaceChildren(
-    ...projects.map(
-      (p) =>
-        new Option(p.name, projectValue(p), p.id === "inbox", p === chosen),
-    ),
+  const available = visibleProjects();
+  const chosen = selectId || (!previous && projectPage)
+    ? selectedProject()
+    : available.find((project) => project.id === previous?.id);
+  const options = available.map(
+    (project) => new Option(project.name, projectValue(project), false, project === chosen),
   );
+  if (!available.some((project) => project.id === "inbox")) {
+    options.unshift(new Option(projects.find((project) => project.id === "inbox")?.name || "Входящие", ""));
+  }
+  select.replaceChildren(...options);
+  select.value = chosen ? projectValue(chosen) : "";
   pickerToggle.disabled = false;
   // Preserve any task that finished saving after the snapshot was taken.
   const snapshot = new Map(data.tasks.map((task) => [task.id, task]));
@@ -518,7 +520,6 @@ document.addEventListener("click", (event) => {
         detail: {
           field: "project",
           value: projectValue(selectedProject()),
-          options: visibleProjects(),
           apply(value) {
             selectProject(visibleProjects().find((p) => projectValue(p) === value)?.id);
           },

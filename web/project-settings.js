@@ -185,7 +185,8 @@ function selectProject(id) {
     fields.hideProject.checked = !!project?.hidden;
     setColor(project?.color || "#c97052");
     remove.hidden = !project || project.id === "inbox";
-    form.querySelector("h2").textContent = project
+    const heading = form.querySelector("h2");
+    heading.textContent = project
       ? "Редактировать проект"
       : "Новый проект";
     form.querySelector("[type=submit]").textContent = project
@@ -194,7 +195,8 @@ function selectProject(id) {
     error.hidden = true;
     form.hidden = false;
     resizeDescription();
-    fields.name.focus();
+    if (project) heading.focus({ preventScroll: true });
+    else fields.name.focus();
   }
   function dismiss() {
     if (form.inert) return;
