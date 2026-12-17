@@ -31,6 +31,8 @@ class TaskRepo:
         )
         self._session.add(orm_task)
         await self._session.flush()
+        if task.project_id is not None:
+            await self._session.refresh(orm_task, ["project"])
         return self._orm_to_domain(orm_task)
 
     async def list_active(self, user_id: int) -> list[Task]:
@@ -226,7 +228,7 @@ class TaskRepo:
         if only_synced:
             conditions.append(TaskORM.notion_page_id.isnot(None))
         result = await self._session.execute(
-            update(TaskORM).where(*conditions).values(notion_dirty=True)
+            update(TaskORM).where(*conditions).values(notion_dirty=True, notion_project_dirty=True)
         )
         return result.rowcount or 0
 

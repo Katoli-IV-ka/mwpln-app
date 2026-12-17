@@ -17,7 +17,7 @@ class ProjectPageFetcher:
     async def fetch_pages(
         self,
         client: AsyncClient,
-        database_id: str,
+        database_id: str | None,
         data_source_id: str | None = None,
     ) -> list[NotionProjectPage]:
         pages: list[NotionProjectPage] = []

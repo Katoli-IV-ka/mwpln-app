@@ -213,6 +213,111 @@ class AssistantIntegration(unittest.TestCase):
                     SELECT notion_dirty FROM assistant.tasks WHERE user_id = :user
                 """), {"user": self.user}).scalar_one())
 
+    def test_notion_projects_sync_before_tasks_and_recover_after_a_lost_response(self):
+        from types import SimpleNamespace
+
+        from app.domain.entities.field_mapping import FieldMapping
+        from app.domain.value_objects.field_role import FieldRole
+        from app.domain.value_objects.notion_field_type import NotionFieldType
+        from app.infrastructure.database.repositories.config_repo import ConfigRepo
+        from app.infrastructure.database.repositories.project_repo import ProjectRepo
+
+        def notion_project(page_id, title):
+            return {"id": page_id, "properties": {
+                "Название": {"type": "title", "title": [{"plain_text": title}]}
+            }}
+
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            current = app.get("/api/projects").json()
+            web_project = app.post("/api/projects", json={"name": "Новый веб-проект", "color": "#aabbcc"},
+                                   headers={"X-Project-Version": str(current["version"])})
+            self.assertEqual(web_project.status_code, 200, web_project.text)
+            task = app.put("/api/tasks/" + str(uuid4()), json={"text": "Локальная задача", "project": "Новый веб-проект"},
+                           headers={"X-Task-Version": "0"})
+            self.assertEqual(task.status_code, 200, task.text)
+            sync = app.app.state.assistant.sync
+
+            async def prepare():
+                async with app.app.state.assistant.sessions.begin() as db:
+                    bot_project = await ProjectRepo(db).create(self.user, "Проект из Telegram")
+                    config = await ConfigRepo(db).save_config(self.user, "task-db", [
+                        FieldMapping(FieldRole.TITLE, "Название", NotionFieldType.TITLE),
+                        FieldMapping(FieldRole.STATUS, "Готово", NotionFieldType.CHECKBOX),
+                        FieldMapping(FieldRole.PROJECT, "Проекты", NotionFieldType.RELATION, {
+                            "relation_database_id": "project-db",
+                            "relation_data_source_id": "project-source",
+                        }),
+                    ])
+                    return config, bot_project.id
+
+            config, bot_project_id = app.portal.call(prepare)
+            default_projects = {item["name"] for item in current["projects"] if item["id"] != "inbox"}
+            pages = [notion_project("known-" + name, name) for name in default_projects]
+            pages.append(notion_project("remote-project", "Проект из Notion"))
+            source = AsyncMock()
+            source.retrieve.return_value = {"properties": {"Название": {"type": "title"}}}
+            source.query.side_effect = lambda **kwargs: {"results": list(pages)}
+            client = SimpleNamespace(data_sources=source, databases=AsyncMock(), pages=AsyncMock(),
+                                     aclose=AsyncMock())
+            client.databases.retrieve.return_value = {"properties": {"Название": {"type": "title"}}}
+
+            async def create_page(*, parent, properties):
+                if parent.get("data_source_id") == "project-source":
+                    title = properties["Название"]["title"][0]["text"]["content"]
+                    page = notion_project(str(uuid4()), title)
+                    pages.append(page)
+                    if title == "Новый веб-проект":
+                        raise RuntimeError("Connection lost after the page was created")
+                    return page
+                return {"id": "pushed-task"}
+
+            client.pages.create.side_effect = create_page
+            remote = SimpleNamespace(id="remote-task", title="Задача из Notion", is_completed=False,
+                                     date=None, description=None, project_page_ids=["remote-project"], updated_time=None)
+            with patch.object(sync, "_load_context", new_callable=AsyncMock, return_value=(config, "fake")), \
+                    patch.object(sync._notion_factory, "create", return_value=client), \
+                    patch.object(sync._task_fetcher, "fetch_tasks", new_callable=AsyncMock,
+                                 return_value=[remote]):
+                with self.assertLogs(level="ERROR"):
+                    app.portal.call(sync._sync_user, self.user)
+                self.assertFalse(any(call.kwargs["parent"] == {"database_id": "task-db"}
+                                     for call in client.pages.create.await_args_list))
+
+                app.portal.call(sync._sync_user, self.user)
+                task_create = client.pages.create.await_args_list[-1].kwargs
+                web_page_id = next(page["id"] for page in pages if
+                                   page["properties"]["Название"]["title"][0]["plain_text"] == "Новый веб-проект")
+                self.assertEqual(task_create["parent"], {"database_id": "task-db"})
+                self.assertEqual(task_create["properties"]["Проекты"], {"relation": [{"id": web_page_id}]})
+                tasks = {item["text"]: item for item in app.get("/api/tasks").json()}
+                self.assertEqual(tasks["Задача из Notion"]["project"], "Проект из Notion")
+
+                remote_task = tasks["Задача из Notion"]
+                moved = app.put("/api/tasks/" + remote_task["id"],
+                                json={"text": remote_task["text"], "project": "Проект из Telegram"},
+                                headers={"X-Task-Version": str(remote_task["version"])})
+                self.assertEqual(moved.status_code, 200, moved.text)
+                app.portal.call(sync._sync_user, self.user)
+                bot_page_id = next(page["id"] for page in pages if
+                                   page["properties"]["Название"]["title"][0]["plain_text"] == "Проект из Telegram")
+                client.pages.update.assert_any_await(
+                    page_id="remote-task", properties={"Проекты": {"relation": [{"id": bot_page_id}]}}
+                )
+
+                async def check_bot_catalog_and_delete():
+                    async with app.app.state.assistant.sessions.begin() as db:
+                        repo = ProjectRepo(db)
+                        self.assertIn("Проект из Notion", [item.name for item in await repo.list_active(self.user)])
+                        await repo.delete_with_tasks(self.user, bot_project_id)
+
+                app.portal.call(check_bot_catalog_and_delete)
+                app.portal.call(sync._sync_user, self.user)
+                names = [item["name"] for item in app.get("/api/projects").json()["projects"]]
+                self.assertEqual(names.count("Новый веб-проект"), 1)
+                self.assertNotIn("Проект из Telegram", names)
+                self.assertEqual(client.pages.create.await_count, 3)
+
     def test_day_block_start_and_rename_keep_tasks_attached(self):
         os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
         with self.client() as app:

@@ -6,12 +6,11 @@ from notion_client import AsyncClient
 
 from app.domain.entities.project_mapping import ProjectMapping
 from app.domain.exceptions import SetupIncompleteError
-from app.domain.value_objects.field_role import FieldRole
-from app.domain.value_objects.notion_field_type import NotionFieldType
 from app.infrastructure.database.repositories.config_repo import ConfigRepo
 from app.infrastructure.database.repositories.project_mapping_repo import ProjectMappingRepo
 from app.infrastructure.database.repositories.project_repo import ProjectRepo
 from app.infrastructure.database.repositories.task_repo import TaskRepo
+from app.infrastructure.notion.project_catalog import ProjectCatalog
 from app.infrastructure.notion.project_fetcher import NotionProjectPage, ProjectPageFetcher
 
 
@@ -40,16 +39,11 @@ class ProjectMappingUseCase:
         self, user_id: int, config_id: int, client: AsyncClient
     ) -> ProjectMappingPreparation:
         config = await self._config_repo.get_by_id(user_id, config_id)
-        mapping = config.get_mapping(FieldRole.PROJECT) if config else None
-        if mapping is None or mapping.field_type != NotionFieldType.RELATION:
-            raise SetupIncompleteError()
-        database_id = mapping.extra_config.get("relation_database_id")
-        if not database_id:
+        target = await ProjectCatalog.resolve(client, config) if config else None
+        if target is None:
             raise SetupIncompleteError()
         pages = await self._page_fetcher.fetch_pages(
-            client,
-            database_id,
-            mapping.extra_config.get("relation_data_source_id"),
+            client, target.database_id, target.data_source_id
         )
         return ProjectMappingPreparation(
             projects=await self._project_repo.list_active(user_id), pages=pages

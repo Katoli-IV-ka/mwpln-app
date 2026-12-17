@@ -341,7 +341,8 @@ async def on_add(callback: CallbackQuery, state: FSMContext, profile_repo: Profi
 
 @router.message(ProjectEditStates.waiting_new_name)
 async def on_add_name(
-    message: Message, state: FSMContext, project_repo: ProjectRepo, profile_repo: ProfileRepo
+    message: Message, state: FSMContext, project_repo: ProjectRepo, profile_repo: ProfileRepo,
+    notion_sync: NotionSync,
 ) -> None:
     if not message.from_user or not message.text:
         return
@@ -358,6 +359,7 @@ async def on_add_name(
     except ProjectNameConflict:
         await message.answer("Проект с таким названием уже есть.")
         return
+    notion_sync.schedule_sync(message.from_user.id)
     data = await finish_input(message.bot, state)
     try:
         await message.bot.edit_message_text(

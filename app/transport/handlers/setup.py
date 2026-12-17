@@ -167,6 +167,10 @@ def _project_mapping_keyboard(
         )]
         for page in pages
     ]
+    rows.insert(0, [InlineKeyboardButton(
+        text="Остальные автоматически",
+        callback_data=f"setup_project_map:{config_id}:{project_id}:auto",
+    )])
     rows.append([InlineKeyboardButton(
         text="Не сопоставлять",
         callback_data=f"setup_project_map:{config_id}:{project_id}:none",
@@ -1020,6 +1024,11 @@ async def on_project_mapping_choice(
     remaining = data.get("mapping_remaining", [])
     if config_id != data.get("mapping_config_id") or not remaining or project_id != remaining[0]:
         await _notify_outdated_step(callback)
+        return
+    if page_raw == "auto":
+        await state.update_data(mapping_remaining=[])
+        await _render_next_project_mapping(callback, state)
+        await callback.answer()
         return
     page_id = None if page_raw == "none" else page_raw
     mapping_uc = _build_project_mapping_use_case(

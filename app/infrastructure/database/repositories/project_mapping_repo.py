@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.project_mapping import ProjectMapping
@@ -11,6 +11,22 @@ from app.infrastructure.database.models import ProjectNotionMapping
 class ProjectMappingRepo:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def list_for_config(self, config_id: int) -> list[ProjectMapping]:
+        result = await self._session.execute(
+            select(ProjectNotionMapping).where(ProjectNotionMapping.config_id == config_id)
+        )
+        return [self._to_domain(item) for item in result.scalars()]
+
+    async def removed_page_ids(self, config_id: int) -> set[str]:
+        result = await self._session.execute(text("""
+            SELECT page_id FROM assistant.removed_project_pages WHERE config_id = :config
+        """), {"config": config_id})
+        return set(result.scalars())
+
+    async def get(self, project_id: int, config_id: int) -> ProjectMapping | None:
+        item = await self._get(project_id, config_id)
+        return self._to_domain(item) if item else None
 
     async def upsert(
         self, project_id: int, config_id: int, page_id: str | None

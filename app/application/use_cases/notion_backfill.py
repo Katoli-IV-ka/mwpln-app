@@ -15,6 +15,7 @@ from app.infrastructure.database.repositories.project_mapping_repo import Projec
 from app.infrastructure.database.repositories.token_repo import TokenRepo
 from app.infrastructure.notion.client import NotionClientFactory
 from app.infrastructure.notion.task_creator import TaskCreator
+from app.infrastructure.sync.project_sync import sync_projects, task_project_page
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ class BackfillResult:
 
 
 class NotionBackfillUseCase:
-    """Import a durable snapshot of tasks without applying project mappings."""
+    """Import a durable snapshot of tasks with their Notion project mappings."""
 
     def __init__(
         self,
@@ -77,6 +78,12 @@ class NotionBackfillUseCase:
         imported_count = 0
         failed_count = 0
         try:
+            try:
+                await sync_projects(self._session, client, config)
+                await self._session.commit()
+            except Exception:
+                await self._session.rollback()
+                logger.exception("Notion project sync failed during backfill for user %d", user_id)
             for item in await self._import_repo.pending_items(batch.id):
                 task = tasks.get(item.task_id)
                 if task is None:
@@ -85,12 +92,8 @@ class NotionBackfillUseCase:
                     failed_count += 1
                     continue
                 try:
-                    project_page_id = (
-                        await self._project_mapping_repo.get_page_id(
-                            task.project_id, config.id
-                        )
-                        if self._project_mapping_repo is not None
-                        else None
+                    project_page_id = await task_project_page(
+                        self._project_mapping_repo, config, task.project_id
                     )
                     page_id = await self._task_creator.create(
                         client,
@@ -102,7 +105,7 @@ class NotionBackfillUseCase:
                         description=task.description,
                     )
                     await self._task_repo.mark_synced(
-                        user_id=user_id, task_id=task.id, notion_page_id=page_id
+                        user_id=user_id, task_id=task.id, notion_page_id=page_id, project_synced=True
                     )
                     await self._import_repo.mark_item_succeeded(item.id, page_id)
                     await self._session.commit()

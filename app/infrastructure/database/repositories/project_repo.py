@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import random
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.profile import Project
@@ -11,15 +11,24 @@ from app.infrastructure.database.models import (
     Project as ProjectORM,
     ProjectNotionMapping,
     Task,
+    User,
 )
 
 
 class ProjectRepo:
     _EMOJI_POOL = ("🚀", "💼", "🌿", "🎯", "🧩", "📚", "🏠", "🎨", "⚙️", "🌊")
+
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def lock_catalog(self, user_id: int) -> None:
+        # FOR NO KEY UPDATE also permits ordinary foreign-key references to the user.
+        await self._session.execute(
+            select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+        )
+
     async def create(self, user_id: int, name: str) -> Project:
+        await self.lock_catalog(user_id)
         cleaned = name.strip()
         if await self._name_taken(user_id, cleaned):
             raise ProjectNameConflict()
@@ -32,6 +41,14 @@ class ProjectRepo:
         self._session.add(item)
         await self._session.flush()
         return self._to_domain(item)
+
+    async def list_all(self, user_id: int) -> list[Project]:
+        result = await self._session.execute(
+            select(ProjectORM).where(ProjectORM.user_id == user_id).order_by(
+                ProjectORM.is_archived, ProjectORM.id
+            )
+        )
+        return [self._to_domain(item) for item in result.scalars()]
 
     async def list_active(self, user_id: int) -> list[Project]:
         result = await self._session.execute(select(ProjectORM).where(
@@ -79,6 +96,7 @@ class ProjectRepo:
         return [self._to_domain(item) for item in result.scalars().all()]
 
     async def rename(self, user_id: int, project_id: int, name: str) -> Project | None:
+        await self.lock_catalog(user_id)
         item = await self._get_active_or_archived(user_id, project_id)
         if item is None:
             return None
@@ -105,6 +123,7 @@ class ProjectRepo:
         return self._to_domain(item)
 
     async def archive(self, user_id: int, project_id: int) -> bool:
+        await self.lock_catalog(user_id)
         item = await self._get_active(user_id, project_id)
         if item is None:
             return False
@@ -113,6 +132,7 @@ class ProjectRepo:
         return True
 
     async def restore(self, user_id: int, project_id: int) -> bool:
+        await self.lock_catalog(user_id)
         item = await self._get_active_or_archived(user_id, project_id)
         if item is None or not item.is_archived:
             return False
@@ -121,9 +141,16 @@ class ProjectRepo:
         return True
 
     async def delete_with_tasks(self, user_id: int, project_id: int) -> int | None:
+        await self.lock_catalog(user_id)
         item = await self._get_active_or_archived(user_id, project_id)
         if item is None:
             return None
+        await self._session.execute(text("""
+            INSERT INTO assistant.removed_project_pages (config_id, page_id)
+            SELECT config_id, notion_project_page_id FROM assistant.project_notion_mappings
+            WHERE project_id = :project AND notion_project_page_id IS NOT NULL
+            ON CONFLICT DO NOTHING
+        """), {"project": project_id})
         result = await self._session.execute(
             update(Task)
             .where(Task.user_id == user_id, Task.project_id == project_id)
@@ -132,6 +159,7 @@ class ProjectRepo:
                 project_name=None,
                 project_emoji=None,
                 notion_dirty=True,
+                notion_project_dirty=True,
             )
         )
         await self._session.delete(item)
@@ -160,12 +188,12 @@ class ProjectRepo:
     ) -> bool:
         stmt = select(ProjectORM.id).where(
             ProjectORM.user_id == user_id,
-            ProjectORM.name.ilike(name),
+            func.lower(ProjectORM.name) == func.lower(name),
         )
         if excluding_project_id is not None:
             stmt = stmt.where(ProjectORM.id != excluding_project_id)
         result = await self._session.execute(stmt)
-        return result.scalar_one_or_none() is not None
+        return result.first() is not None
 
     @staticmethod
     def _to_domain(item: ProjectORM) -> Project:

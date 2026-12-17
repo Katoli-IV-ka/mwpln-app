@@ -132,7 +132,7 @@ class SchemaReader:
             data_source_id = source.get("id")
             if not data_source_id:
                 continue
-            ds = await self._retrieve_data_source(client, data_source_id)
+            ds = await self.retrieve_data_source(client, data_source_id)
             for name, prop in (ds.get("properties") or {}).items():
                 # Keep first occurrence to preserve a stable field type for a name.
                 if name not in merged:
@@ -140,7 +140,7 @@ class SchemaReader:
         return merged
 
     @staticmethod
-    async def _retrieve_data_source(client: AsyncClient, data_source_id: str) -> dict:
+    async def retrieve_data_source(client: AsyncClient, data_source_id: str) -> dict:
         if hasattr(client, "data_sources"):
             return await client.data_sources.retrieve(data_source_id=data_source_id)
         return await client.request(

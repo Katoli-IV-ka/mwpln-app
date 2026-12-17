@@ -23,6 +23,7 @@ from app.infrastructure.notion.task_creator import TaskCreator
 from app.infrastructure.notion.task_fetcher import TaskFetcher
 from app.infrastructure.notion.task_updater import TaskUpdater
 from app.infrastructure.notion.project_updater import ProjectUpdater
+from app.infrastructure.sync.project_sync import sync_projects, task_project_page
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ class NotionSync:
         self._enabled = enabled
         self._locks = defaultdict(asyncio.Lock)
         self._scheduled: dict[int, asyncio.Task] = {}
+        self._reschedule: set[int] = set()
 
     # ─── Публичный интерфейс ──────────────────────────────────────────────
 
@@ -66,6 +68,8 @@ class NotionSync:
         pending = self._scheduled.get(user_id)
         if pending is None or pending.done():
             self._scheduled[user_id] = asyncio.create_task(self._safe_sync_user(user_id))
+        else:
+            self._reschedule.add(user_id)
 
     def schedule_archive(self, user_id: int, notion_page_id: str) -> None:
         # The deletion transaction adds the archive request to the queue.
@@ -87,6 +91,7 @@ class NotionSync:
 
         client = self._notion_factory.create(token)
         try:
+            await self._sync_projects(client, config)
             await self._archive_pending(client, config, user_id)
             await self._pull(client, config, user_id)
             await self._push_pending(client, config, user_id)
@@ -131,6 +136,7 @@ class NotionSync:
 
         client = self._notion_factory.create(token)
         try:
+            await self._sync_projects(client, config)
             remote_tasks = await self._task_fetcher.fetch_tasks(client, config)
             if mode is SyncMode.NOTION:
                 await self._replace_local_from_notion(
@@ -229,12 +235,8 @@ class NotionSync:
             return None
 
         project_page_id = None
-        is_new = not task.notion_page_id
-        if task.project_id is not None and (task.notion_project_dirty or is_new):
-            project_page_id = (
-                await mapping_repo.get_page_id(task.project_id, config.id)
-                if mapping_repo is not None else None
-            )
+        if task.notion_project_dirty or not task.notion_page_id:
+            project_page_id = await task_project_page(mapping_repo, config, task.project_id)
         page_id = task.notion_page_id
         if not page_id:
             page_id = await self._task_creator.create(
@@ -260,8 +262,6 @@ class NotionSync:
             else:
                 await self._task_updater.mark_not_done(client, page_id, config)
             if task.notion_project_dirty:
-                if task.project_id is not None and not project_page_id:
-                    return None
                 await self._task_updater.update_project_relation(
                     client, page_id, config, project_page_id
                 )
@@ -271,7 +271,7 @@ class NotionSync:
             "task_id": task.id,
             "notion_page_id": page_id,
         }
-        if task.notion_project_dirty and (task.project_id is None or project_page_id):
+        if task.notion_project_dirty:
             synced_kwargs["project_synced"] = True
         await task_repo.mark_synced(**synced_kwargs)
         return page_id
@@ -428,11 +428,22 @@ class NotionSync:
             return None
         return config, self._encryption.decrypt(encrypted)
 
-    async def _safe_sync_user(self, user_id: int) -> None:
+    async def _sync_projects(self, client: AsyncClient, config: NotionConfig) -> None:
         try:
-            await self.sync_user(user_id)
+            async with self._session_factory.begin() as session:
+                await sync_projects(session, client, config)
         except Exception:
-            logger.exception("Background sync failed for user %d", user_id)
+            logger.exception("Failed to sync projects for user %d; will retry", config.user_id)
+
+    async def _safe_sync_user(self, user_id: int) -> None:
+        while True:
+            self._reschedule.discard(user_id)
+            try:
+                await self.sync_user(user_id)
+            except Exception:
+                logger.exception("Background sync failed for user %d", user_id)
+            if user_id not in self._reschedule:
+                return
 
     async def _archive_pending(self, client, config, user_id: int) -> None:
         async with self._session_factory() as session:
