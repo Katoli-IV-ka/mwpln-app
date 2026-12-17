@@ -593,6 +593,7 @@
     if (!settingsPanel.contains(document.activeElement))
       settingsPanel.querySelector("[data-habit-add]").focus();
   };
+  if (new URLSearchParams(location.search).get("settings") === "1") settingsTrigger.click();
   settingsClose.onclick = () => closeSettings();
   settingsPanel.addEventListener("click", event => {
     if (event.target === settingsPanel) closeSettings();

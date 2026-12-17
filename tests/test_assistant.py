@@ -89,6 +89,72 @@ class AssistantIntegration(unittest.TestCase):
             self.assertEqual(app.delete("/api/tasks/" + task_id, headers={"X-Task-Version": "2"}).status_code, 204)
             self.assertEqual(app.get("/api/tasks").json(), [])
 
+    def test_settings_connect_notion_and_share_profile_with_telegram(self):
+        from app.infrastructure.database.repositories.config_repo import ConfigRepo
+        from app.infrastructure.database.repositories.profile_repo import ProfileRepo
+        from app.infrastructure.database.repositories.token_repo import TokenRepo
+
+        os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
+        with self.client() as app:
+            api = "/api/assistant/settings"
+            runtime = app.app.state.assistant
+            database = str(uuid4())
+            projects = str(uuid4())
+            data_source = str(uuid4())
+            secret = "example-integration-token"
+            payload = {"database": f"https://www.notion.so/{database}", "token": secret,
+                       "title": "Задача", "status": "Статус", "done_values": ["Готово"], "date": "Дата",
+                       "project": "Проекты", "description": "Описание"}
+            client = AsyncMock()
+            client.__aenter__.return_value = client
+            client.data_sources.retrieve.return_value = {"properties": {"Проект": {"type": "title"}}}
+            client.databases.retrieve.side_effect = lambda **kwargs: {
+                "properties": {
+                    "Задача": {"type": "title"}, "Статус": {"type": "status", "status": {
+                        "options": [{"name": "В работе"}, {"name": "Готово"}]}},
+                    "Дата": {"type": "date"}, "Описание": {"type": "rich_text"},
+                    "Проекты": {"type": "relation", "relation": {
+                        "database_id": projects, "data_source_id": data_source}},
+                }
+            }
+            with patch.object(runtime.notion_factory, "create", return_value=client) as factory:
+                schema = app.post(api + "/notion/schema", json={"database": payload["database"], "token": secret})
+                self.assertEqual(schema.status_code, 200, schema.text)
+                self.assertNotIn(secret, schema.text)
+                invalid = app.put(api + "/notion", json={**payload, "done_values": ["Несуществующий"]})
+                self.assertEqual(invalid.status_code, 422, invalid.text)
+                self.assertFalse(app.get(api).json()["notion"]["connected"])
+                result = app.put(api + "/notion", json=payload)
+                self.assertEqual(result.status_code, 200, result.text)
+                factory.assert_called_with(secret)
+                self.assertEqual(app.put(api + "/timezone", json={"timezone": "Europe/Minsk"}).status_code, 200)
+                self.assertEqual(app.put(api + "/timezone", json={"timezone": "Invalid/Zone"}).status_code, 422)
+                settings = app.get(api)
+                self.assertNotIn(secret, settings.text)
+                notion = settings.json()["notion"]
+                self.assertTrue(notion["connected"])
+                self.assertEqual(notion["database"], database)
+                project_field = next(field for field in notion["mappings"] if field["role"] == "project")
+                self.assertEqual(project_field["extra_config"]["relation_data_source_id"], data_source)
+                other = app.get(api, headers=auth(self.user + 1)).json()
+                self.assertFalse(other["notion"]["connected"])
+                self.assertEqual(app.put(api + "/notion", json={**payload, "token": None}).status_code, 200)
+
+                async def check_shared_settings():
+                    async with runtime.sessions() as db:
+                        self.assertTrue(await ProfileRepo(db).is_enabled(self.user, "notion"))
+                        self.assertEqual((await ConfigRepo(db).get_active_config(self.user)).database_id, database)
+                        token = await TokenRepo(db).get_token(self.user)
+                        self.assertNotEqual(token, secret.encode())
+                        self.assertEqual(runtime.encryption.decrypt(token), secret)
+
+                app.portal.call(check_shared_settings)
+                self.assertEqual(app.delete(api + "/notion").status_code, 200)
+                notion = app.get(api).json()["notion"]
+                self.assertFalse(notion["connected"])
+                self.assertFalse(notion["token_saved"])
+                self.assertEqual(notion["database"], database)
+
     def test_project_visibility_keeps_tasks_and_can_be_restored(self):
         os.environ["PLAN_ASSISTANT_ENABLED"] = "1"
         with self.client() as app:

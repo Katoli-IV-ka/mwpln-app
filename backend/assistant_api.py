@@ -173,7 +173,7 @@ async def workspace(user: Owner, runtime: Runtime):
         reminders = [dict(row) for row in result.mappings()]
         profile = await ProfileRepo(db).get_or_create(user)
         result = await db.execute(text("""
-            SELECT EXISTS(SELECT FROM assistant.notion_configs WHERE user_id = :user AND is_active)
+            SELECT EXISTS(SELECT FROM assistant.notion_configs WHERE user_id = :user AND is_active AND sync_ready)
         """), {"user": user})
         tasks_notion = result.scalar_one()
     return {"reminders": reminders,

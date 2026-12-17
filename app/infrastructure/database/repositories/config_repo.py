@@ -17,17 +17,18 @@ class ConfigRepo:
     def __init__(self, session: AsyncSession):
         self._session = session
 
-    async def get_active_config(self, user_id: int) -> DomainConfig | None:
+    async def get_active_config(self, user_id: int, *, include_pending: bool = False) -> DomainConfig | None:
         stmt = (
             select(NotionConfig)
             .where(
                 NotionConfig.user_id == user_id,
                 NotionConfig.is_active.is_(True),
-                NotionConfig.sync_ready.is_(True),
             )
             .options(selectinload(NotionConfig.field_mappings))
             .limit(1)
         )
+        if not include_pending:
+            stmt = stmt.where(NotionConfig.sync_ready.is_(True))
         result = await self._session.execute(stmt)
         row = result.scalar_one_or_none()
         if row is None:

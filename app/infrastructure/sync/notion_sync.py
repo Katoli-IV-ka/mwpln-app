@@ -28,6 +28,10 @@ from app.infrastructure.sync.project_sync import sync_projects, task_project_pag
 logger = logging.getLogger(__name__)
 
 
+class SyncPreviewChanged(ValueError):
+    pass
+
+
 class NotionSync:
     """Двусторонняя синхронизация локальных задач с Notion.
 
@@ -75,11 +79,14 @@ class NotionSync:
         # The deletion transaction adds the archive request to the queue.
         self.schedule_sync(user_id)
 
+    def user_lock(self, user_id: int) -> asyncio.Lock:
+        return self._locks[user_id]
+
     async def sync_user(self, user_id: int) -> None:
         """Run one pull/push cycle for this user at a time."""
         if not self._enabled:
             return
-        async with self._locks[user_id]:
+        async with self.user_lock(user_id):
             await self._sync_user(user_id)
 
     async def _sync_user(self, user_id: int) -> None:
@@ -116,13 +123,17 @@ class NotionSync:
             await client.aclose()
         return self._build_preview(mode, tasks, remote_tasks)
 
-    async def run_manual_sync(self, user_id: int, mode: SyncMode) -> SyncPreview:
+    async def run_manual_sync(
+        self, user_id: int, mode: SyncMode, *, expected: SyncPreview | None = None
+    ) -> SyncPreview:
         """Выполняет подтверждённую ручную синхронизацию задач."""
-        async with self._locks[user_id]:
-            return await self._run_manual_sync(user_id, mode)
+        async with self.user_lock(user_id):
+            return await self._run_manual_sync(user_id, mode, expected)
 
-    async def _run_manual_sync(self, user_id, mode):
+    async def _run_manual_sync(self, user_id, mode, expected):
         preview = await self.preview_manual_sync(user_id, mode)
+        if expected is not None and preview != expected:
+            raise SyncPreviewChanged()
         if mode is SyncMode.NORMAL:
             await self._sync_user(user_id)
             return preview

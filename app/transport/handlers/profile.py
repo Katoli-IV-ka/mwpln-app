@@ -154,7 +154,9 @@ async def on_feature_toggle(
         return
     enabled = action == "profile_enable"
     if feature == "notion" and not enabled:
-        await config_repo.deactivate_all(callback.from_user.id)
+        config = await config_repo.get_active_config(callback.from_user.id, include_pending=True)
+        if config is not None:
+            await config_repo.set_sync_ready(config.id, False)
         await token_repo.delete_token(callback.from_user.id)
     await profile_repo.set_feature(callback.from_user.id, feature, enabled)
     if enabled and feature == "projects":

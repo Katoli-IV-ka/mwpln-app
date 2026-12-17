@@ -300,7 +300,7 @@ class SetupUseCase:
 
     async def preview_mappings(self, user_id: int) -> list[FieldMapping]:
         session = await self._session_repo.get_or_create(user_id)
-        return self._build_mappings(deepcopy(session.data_json or {}))
+        return self.build_mappings(deepcopy(session.data_json or {}))
 
     async def restart_mapping(self, user_id: int) -> list[FieldInfo]:
         session = await self._session_repo.get_or_create(user_id)
@@ -315,8 +315,9 @@ class SetupUseCase:
             self._fields_from_payload(data), TITLE_TYPES
         )
 
-    def _build_mappings(self, data: dict) -> list[FieldMapping]:
-        self._require_keys(
+    @classmethod
+    def build_mappings(cls, data: dict) -> list[FieldMapping]:
+        cls._require_keys(
             data,
             [
                 "mode", "database_id", "fields", "title_field",
@@ -354,7 +355,7 @@ class SetupUseCase:
 
         if data.get("project_field"):
             project_field_name = data["project_field"]
-            all_fields = self._fields_from_payload(data)
+            all_fields = cls._fields_from_payload(data)
             field_info = next(
                 (f for f in all_fields if f.name == project_field_name), None
             )
@@ -384,7 +385,7 @@ class SetupUseCase:
     async def finalize_setup(self, user_id: int) -> FinalizedSetup:
         session = await self._session_repo.get_or_create(user_id)
         data = deepcopy(session.data_json or {})
-        mappings = self._build_mappings(data)
+        mappings = self.build_mappings(data)
         mode = self._mode(data)
 
         requires_backfill = mode in {"initial_connect", "replace_table"}

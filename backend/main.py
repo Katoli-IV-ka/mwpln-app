@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .assistant_api import router as assistant_router
 from .assistant_webhooks import router as webhook_router
+from .notion_settings import router as settings_router
 from .shared_planner import ensure_user
 from .database import ROOT, database_url, migrate, open_engine, production
 from .catalog import catalogs
@@ -63,6 +64,7 @@ def create_app():
     app.include_router(habit_router)
     app.include_router(webhook_router)
     app.include_router(assistant_router)
+    app.include_router(settings_router)
 
     @app.middleware("http")
     async def revalidate_app_files(request: Request, call_next):

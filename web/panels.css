@@ -997,3 +997,95 @@
   button[data-home-date][aria-current="date"][aria-pressed="true"] {
   flex: 0 0 56px;
 }
+
+.settings-menu-link {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #555e55;
+  text-decoration: none;
+}
+.app-screen header > .settings-menu-link {
+  position: absolute;
+  inset: var(--app-header-padding) 20px auto auto;
+}
+.settings-menu-link:hover {
+  background: #f1f3ee;
+}
+.settings-screen {
+  font: 500 14px/20px Manrope, system-ui, sans-serif;
+}
+.settings-screen > header {
+  padding: 0 24px 8px;
+}
+.settings-screen h1 {
+  margin: 12px 0 8px;
+  font: 800 34px/38px Manrope, system-ui, sans-serif;
+  letter-spacing: -.85px;
+}
+.settings-back {
+  display: inline-block;
+  text-decoration: none;
+}
+.settings-content {
+  padding: 0 24px 20px;
+}
+.settings-content section {
+  padding-block: 16px;
+  border-bottom: 1px solid #e1e4df;
+}
+.settings-content h2 {
+  margin: 0 0 8px;
+  font: 800 20px/26px Manrope, system-ui, sans-serif;
+}
+.settings-content a.project-settings-select {
+  justify-content: space-between;
+  text-decoration: none;
+}
+.settings-content form,
+.settings-content details {
+  margin: 12px 0;
+}
+.settings-content form > label {
+  display: block;
+  margin-bottom: 12px;
+}
+.settings-content .project-check {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  gap: 8px;
+  margin: 0;
+}
+.settings-content input:not([type="checkbox"]),
+.settings-content select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 9px;
+  margin-top: 4px;
+  border: 1px solid #e1e4df;
+  border-radius: 10px;
+  background: #f4f5f2;
+  color: inherit;
+  font: inherit;
+}
+.settings-content fieldset {
+  min-width: 0;
+  border: 1px solid #e1e4df;
+  border-radius: 10px;
+  margin: 0 0 12px;
+}
+.settings-content summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+[data-project-links-list] > label {
+  display: block;
+  margin-top: 8px;
+}

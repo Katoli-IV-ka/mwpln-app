@@ -543,6 +543,8 @@ select,
 
 .habit-settings-trigger,
 .project-settings-gear {
+  position: relative;
+  inset-block-start: 5px;
   display: grid;
   place-items: center;
   align-self: center;

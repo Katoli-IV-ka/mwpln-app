@@ -34,6 +34,7 @@ function selectProject(id) {
   const colors = picker.querySelector(".project-color-list");
   let editing;
   let version;
+  let showSettings = new URLSearchParams(location.search).get("settings") === "1";
   add.disabled = trigger.disabled = true;
 
   function renderList() {
@@ -72,6 +73,10 @@ function selectProject(id) {
 
   document.addEventListener("projects-loaded", () => {
     add.disabled = trigger.disabled = false;
+    if (showSettings) {
+      showSettings = false;
+      openPanel();
+    }
     const legend = document.querySelector(".chart-legend");
     let index = 0;
     legend.replaceChildren(

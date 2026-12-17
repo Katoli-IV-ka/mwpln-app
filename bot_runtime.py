@@ -78,6 +78,8 @@ class BotRuntime:
     bot: Bot
     dispatcher: Dispatcher
     sync: NotionSync
+    encryption: TokenEncryption
+    notion_factory: NotionClientFactory
     plan_processor: PlanProcessor
     first_step: FirstStepGenerator
     sessions: async_sessionmaker
@@ -206,8 +208,9 @@ async def start_assistant(settings, database_url, prepare, *, run_workers):
                     scheduler.start()
                 reminder_scheduler.start()
             yield BotRuntime(
-                bot, dp, notion_sync, plan_processor, first_step_generator,
-                session_factory, settings, asyncio.get_running_loop(),
+                bot=bot, dispatcher=dp, sync=notion_sync, encryption=encryption, notion_factory=notion_factory,
+                plan_processor=plan_processor, first_step=first_step_generator, sessions=session_factory,
+                settings=settings, loop=asyncio.get_running_loop(),
             )
     finally:
         await scheduler.stop()

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Настройки · MWPLN</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/panels.css">
+  <link rel="stylesheet" href="/motion.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+</head>
+<body>
+  <div class="app-screen settings-screen">
+    <header><a class="project-settings-close settings-back" href="/home.html">← Назад</a><h1>Настройки</h1></header>
+    <main class="app-list settings-content">
+      <section aria-labelledby="app-settings-title">
+        <h2 id="app-settings-title">Приложение</h2>
+        <a class="project-settings-select" href="/projects.html?settings=1"><span>Управлять проектами</span><span aria-hidden="true">›</span></a>
+        <a class="project-settings-select" href="/habits.html?settings=1"><span>Управлять привычками</span><span aria-hidden="true">›</span></a>
+        <a class="project-settings-select" href="/assistant.html?view=habits"><span>Дополнительные параметры привычек</span><span aria-hidden="true">›</span></a>
+      </section>
+      <p data-settings-feedback role="status" hidden></p>
+      <section data-bot-settings hidden aria-labelledby="bot-settings-title">
+        <h2 id="bot-settings-title">Telegram-бот</h2>
+        <label class="project-check">AI-помощник <input type="checkbox" name="ai"></label>
+        <label class="project-check">Проекты в боте <input type="checkbox" name="projects"></label>
+        <label class="project-check">Привычки в боте <input type="checkbox" name="habits"></label>
+        <form data-timezone-form>
+          <label>Часовой пояс бота <input type="text" name="timezone" list="settings-timezones" required></label>
+          <datalist id="settings-timezones"></datalist>
+          <button class="project-settings-close" type="submit">Сохранить часовой пояс</button>
+        </form>
+      </section>
+      <section data-notion-settings hidden aria-labelledby="notion-settings-title">
+        <h2 id="notion-settings-title">Notion</h2>
+        <p data-notion-status></p>
+        <p data-notion-feedback role="status" hidden></p>
+        <form data-notion-form>
+          <label>Ссылка на базу задач <input type="text" name="database" required></label>
+          <label>Токен интеграции <input type="password" name="token" autocomplete="off" spellcheck="false"></label>
+          <p>Дай интеграции доступ к базе задач и связанной базе проектов. <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener noreferrer">Интеграции Notion</a></p>
+          <button class="project-settings-close" type="submit">Загрузить поля</button>
+        </form>
+        <form data-notion-mapping hidden>
+          <label>Название <select name="title" required></select></label>
+          <label>Статус <select name="status" required></select></label>
+          <fieldset data-notion-done hidden><legend>Статусы выполненных задач</legend></fieldset>
+          <label>Дата <select name="date"></select></label>
+          <label>Проект (Relation) <select name="project"></select></label>
+          <label>Описание <select name="description"></select></label>
+          <label class="project-check" data-notion-export>Отправить существующие задачи в эту базу <input type="checkbox" name="export_existing"></label>
+          <button class="project-settings-close" type="submit">Сохранить подключение</button>
+        </form>
+        <div data-notion-connected hidden>
+          <details data-project-links>
+            <summary>Связи проектов</summary>
+            <div data-project-links-list></div>
+          </details>
+          <form data-notion-sync>
+            <label>Синхронизация <select name="mode">
+              <option value="normal">Двусторонняя</option>
+              <option value="notion">По данным Notion</option>
+              <option value="telegram">По данным приложения и бота</option>
+            </select></label>
+            <button class="project-settings-close" type="submit">Проверить изменения</button>
+          </form>
+          <div data-sync-preview hidden></div>
+          <button type="button" class="project-settings-close" data-notion-disconnect>Отключить Notion</button>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/motion.js"></script>
+  <script src="/platform/telegram.js"></script>
+  <script src="/shared-local.js"></script>
+  <script src="/settings.js"></script>
+</body>
+</html>

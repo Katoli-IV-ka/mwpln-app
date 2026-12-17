@@ -2,7 +2,7 @@
   const panel = document.querySelector("#panel");
   const feedback = document.querySelector("#feedback");
   const links = document.querySelectorAll("[data-view]");
-  let view = "plan";
+  let view = new URLSearchParams(location.search).get("view") === "habits" ? "habits" : "plan";
   let selectedDay = new Date();
   const dateKey = date => [
     date.getFullYear(),
@@ -144,37 +144,6 @@
     }
   }
 
-  function showSettings(data) {
-    const names = { ai: "AI-помощник", habits: "Привычки в боте", projects: "Проекты в боте" };
-    const card = el("div");
-    card.className = "settings";
-    for (const [feature, name] of Object.entries(names)) {
-      const check = el("input");
-      check.type = "checkbox";
-      check.checked = data.features.includes(feature);
-      check.onchange = () => run(check, async () => {
-        try { await request("/features/" + feature, "PUT", { enabled: check.checked }); }
-        catch (error) { check.checked = !check.checked; throw error; }
-      });
-      const label = el("label");
-      label.append(check, " ", name);
-      card.append(label);
-    }
-    card.append(el("p", "Часовой пояс · " + data.timezone));
-    card.append(el("p", "Задачи в Notion · " + (data.notion.tasks ? "Подключены" : "Не подключены")));
-    if (/^[A-Za-z0-9_]+$/.test(data.bot)) {
-      const link = el("a", "Настроить Notion в чате");
-      link.href = "https://t.me/" + data.bot;
-      link.onclick = event => {
-        if (!window.Telegram?.WebApp?.openTelegramLink) return;
-        event.preventDefault();
-        window.Telegram.WebApp.openTelegramLink(link.href);
-      };
-      card.append(link);
-    }
-    panel.append(card);
-  }
-
   function selectField(label, options, selected) {
     const select = el("select");
     for (const [value, text] of Object.entries(options)) select.add(new Option(text, value, false, value === selected));
@@ -243,8 +212,7 @@
       else {
         const data = await request("/workspace");
         if (version !== loadVersion) return;
-        if (view === "settings") showSettings(data);
-        else showReminders(data);
+        showReminders(data);
       }
       if (version === loadVersion) {
         planMotion.enter(panel, { y: 6 });
@@ -259,6 +227,7 @@
   }
 
   links.forEach(link => {
+    link.setAttribute("aria-pressed", String(link.dataset.view === view));
     link.onclick = () => {
       view = link.dataset.view;
       links.forEach(item => item.setAttribute("aria-pressed", String(item === link)));
